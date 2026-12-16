@@ -344,23 +344,44 @@ export function ring({ value, max = 100, size = 120, stroke = 12, color = '#25d3
   return svg;
 }
 
-export function donut(parts, { size = 150, stroke = 22 } = {}) {
-  const total = parts.reduce((a, p) => a + p.value, 0);
-  const r = (size - stroke) / 2, c = 2 * Math.PI * r;
-  const svg = sv('svg', { viewBox: `0 0 ${size} ${size}`, class: 'ring', style: `width:${size}px;height:${size}px` }, sv('circle', { cx: size / 2, cy: size / 2, r, fill: 'none', stroke: 'currentColor', 'stroke-opacity': '.1', 'stroke-width': stroke }));
+export function donut(parts, { size = 180, stroke = 22 } = {}) {
+  const uid = `dg${Math.random().toString(36).slice(2, 7)}`;
+  const live = parts.filter((p) => p.value > 0);
+  const total = live.reduce((a, p) => a + p.value, 0);
+  const cx = size / 2, r = (size - stroke) / 2 - 4, c = 2 * Math.PI * r;
+  const gap = live.length > 1 ? 4 : 0;
+  const svg = sv('svg', { viewBox: `0 0 ${size} ${size}`, class: 'ring donut', style: `width:${size}px;height:${size}px;overflow:visible` });
+  const defs = sv('defs');
+  live.forEach((p, i) => {
+    const g = sv('linearGradient', { id: `${uid}${i}`, x1: '0', y1: '0', x2: '1', y2: '1' },
+      sv('stop', { offset: '0%', 'stop-color': p.color, 'stop-opacity': '1' }),
+      sv('stop', { offset: '100%', 'stop-color': p.color, 'stop-opacity': '.62' }));
+    defs.append(g);
+  });
+  svg.append(defs,
+    sv('circle', { cx, cy: cx, r, fill: 'none', stroke: 'currentColor', 'stroke-opacity': '.08', 'stroke-width': stroke }),
+    sv('circle', { cx, cy: cx, r: r - stroke / 2 - 7, fill: 'none', stroke: 'currentColor', 'stroke-opacity': '.07', 'stroke-width': 1, 'stroke-dasharray': '2 5' }));
+
+  const num = sv('text', { x: cx, y: cx + 4, 'text-anchor': 'middle', class: 'd-num', 'font-size': 34 });
+  const lab = sv('text', { x: cx, y: cx + 24, 'text-anchor': 'middle', class: 'd-lab', 'font-size': 11 });
+  const showTotal = () => { num.textContent = fmtNum(total); lab.textContent = 'MESSAGES'; num.style.fill = ''; };
+  showTotal();
+
   let acc = 0;
-  for (const p of parts) {
-    if (!p.value) continue;
+  live.forEach((p, i) => {
     const len = (p.value / total) * c;
-    const seg = sv('circle', { class: 'val', cx: size / 2, cy: size / 2, r, fill: 'none', stroke: p.color, 'stroke-width': stroke, 'stroke-dasharray': `0 ${c}`, 'stroke-dashoffset': -acc, transform: `rotate(-90 ${size / 2} ${size / 2})`, style: `transition:stroke-dasharray .9s var(--ease)` });
-    const tt = sv('title'); tt.textContent = `${p.label}: ${p.value}`; seg.append(tt);
+    const seg = sv('circle', {
+      class: 'val seg', cx, cy: cx, r, fill: 'none', stroke: `url(#${uid}${i})`, 'stroke-width': stroke,
+      'stroke-dasharray': `0 ${c}`, 'stroke-dashoffset': -acc, transform: `rotate(-90 ${cx} ${cx})`,
+      style: `transition:stroke-dasharray .9s var(--ease) ${i * 120}ms, stroke-width .2s`,
+    });
+    seg.addEventListener('mouseenter', () => { seg.setAttribute('stroke-width', stroke + 5); num.textContent = fmtNum(p.value); num.style.fill = p.color; lab.textContent = p.label.toUpperCase(); });
+    seg.addEventListener('mouseleave', () => { seg.setAttribute('stroke-width', stroke); showTotal(); });
     svg.append(seg);
-    requestAnimationFrame(() => requestAnimationFrame(() => seg.setAttribute('stroke-dasharray', `${Math.max(len - 2, 0.5)} ${c}`)));
+    requestAnimationFrame(() => requestAnimationFrame(() => seg.setAttribute('stroke-dasharray', `${Math.max(len - gap, 0.5)} ${c}`)));
     acc += len;
-  }
-  const t = sv('text', { x: size / 2, y: size / 2 + 6, 'text-anchor': 'middle', 'font-size': 20 });
-  t.textContent = fmtNum(total);
-  svg.append(t);
+  });
+  svg.append(num, lab);
   return svg;
 }
 

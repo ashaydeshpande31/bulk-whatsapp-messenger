@@ -54,7 +54,7 @@ export default async function dashboard(root, { navigate }) {
       h('div', { class: 'card' },
         h('h3', null, 'All messages'),
         total
-          ? h('div', { class: 'donut-wrap' }, donut(parts), h('div', { class: 'col', style: 'gap:6px' }, ...parts.map((p) => h('div', { class: 'legend' }, h('span', null, h('i', { style: `background:${p.color}` }), `${p.label}: `, h('b', null, fmtNum(p.value)))))))
+          ? h('div', { class: 'donut-wrap' }, donut(parts), h('div', { class: 'col donut-legend' }, ...parts.map((p) => h('div', { class: 'dl' }, h('i', { style: `background:${p.color};color:${p.color}` }), h('span', null, p.label), h('b', null, fmtNum(p.value)), h('small', null, total ? `${Math.round((p.value / total) * 100)}%` : '0%')))))
           : empty('💬', 'No messages yet', 'Numbers show up after your first send.'))));
 
     // today's ring + campaigns + problems
