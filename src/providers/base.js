@@ -55,6 +55,17 @@ export class BaseProvider extends EventEmitter {
   async send() {
     throw new Error('not implemented');
   }
+  /**
+   * Optional: save the number in the phone's contacts. Never throws.
+   * Returns 'saved', 'existing' (the phone already had it, so it is left alone) or false.
+   */
+  async saveContact() {
+    return false;
+  }
+  /** Optional: remove a number from the phone's contacts. Never throws. */
+  async deleteContact() {
+    return false;
+  }
   async logout() {}
   async shutdown() {}
 }

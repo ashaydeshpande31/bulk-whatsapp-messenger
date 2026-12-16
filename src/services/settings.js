@@ -24,6 +24,7 @@ const SettingsSchema = z.object({
   autoResumeOnStart: z.boolean(),
   warmUp: z.boolean(),
   typingSimulation: z.boolean(),
+  saveContacts: z.boolean(),
   maxUnregisteredInRow: z.number().int().min(0).max(50),
   importRetentionDays: z.number().int().min(1).max(365),
 });
@@ -49,6 +50,7 @@ export function createSettingsService(ctx) {
     sendWindow: { enabled: config.PROVIDER === 'webjs', start: '09:00', end: '21:00' },
     warmUp: config.PROVIDER === 'webjs',
     typingSimulation: true,
+    saveContacts: false, // opt-in: it adds every number to the phone's contacts
     maxUnregisteredInRow: 4,
     defaultCountry: config.DEFAULT_COUNTRY,
     fallbackName: 'there',

@@ -233,6 +233,10 @@ export class Engine {
         const ctx = buildContext({ name: m.name, phone: m.phone, fields: parseJson(contact?.fields, {}) }, s.fallbackName);
         template = { name: ct.name, language: ct.language, params: (ct.params ?? []).map((p) => renderMessage(p, ctx, m.phone).text) };
       }
+      if (s.saveContacts && contact && !contact.saved_on_phone) {
+        const saved = await provider.saveContact(m.phone, m.name);
+        if (saved === 'saved') db.prepare('UPDATE contacts SET saved_on_phone=1 WHERE id=?').run(contact.id);
+      }
       const res = await provider.send(m.phone, { text: m.text, attachment, template, typing: s.typingSimulation });
       this.consecutiveFailures = 0;
       this.lastOutcome = 'sent';

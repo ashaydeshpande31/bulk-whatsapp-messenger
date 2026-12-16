@@ -119,6 +119,10 @@ async function detail(root, { navigate }, id) {
           h('div', { class: 'ctrl' },
             btn('Excel report', { icon: 'download', cls: 'sm', onClick: () => download(`/campaigns/${id}/report.xlsx`) }),
             btn('CSV', { icon: 'download', cls: 'sm', onClick: () => download(`/campaigns/${id}/report.csv`) }),
+            ['completed', 'cancelled', 'paused'].includes(c.status) ? btn('Remove from phone', { icon: 'trash', cls: 'sm', onClick: async () => {
+              if (!(await confirmDialog('Remove these people from the phone?', 'Numbers that this app saved on the phone for this campaign will be deleted from the phone contacts. Numbers the phone already had are never touched. Your contacts in the app stay.', 'Remove', true))) return;
+              try { const r = await api('/phonebook/remove', { method: 'POST', body: { campaignId: Number(id) } }); toast(`Removing ${r.total} number(s) from the phone. See progress on the Contacts page.`); } catch (e) { fail(e); }
+            } }) : null,
             cn.failed ? btn('Failed list', { icon: 'download', cls: 'sm', onClick: () => download(`/campaigns/${id}/failed.csv`) }) : null)))));
   }
 

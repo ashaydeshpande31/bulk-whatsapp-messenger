@@ -16,6 +16,7 @@ import { Engine } from './services/engine.js';
 import { createEventBus } from './services/events.js';
 import { createImporterService } from './services/importer.js';
 import { createInboundService } from './services/inbound.js';
+import { createPhonebookService } from './services/phonebook.js';
 import { createPrivacyService } from './services/privacy.js';
 import { createReportsService } from './services/reports.js';
 import { createSettingsService } from './services/settings.js';
@@ -52,6 +53,7 @@ export function createApp(config, { logger } = {}) {
   ctx.analytics = createAnalyticsService(ctx);
   ctx.reports = createReportsService(ctx);
   ctx.privacy = createPrivacyService(ctx);
+  ctx.phonebook = createPhonebookService(ctx);
   ctx.engine = new Engine(ctx);
 
   ctx.provider.on('status', (s) => ctx.events.publish('whatsapp', s));
@@ -119,6 +121,7 @@ export function createApp(config, { logger } = {}) {
     async close() {
       timers.forEach(clearInterval);
       await ctx.engine.stop();
+      await ctx.phonebook.shutdown();
       await ctx.provider.shutdown();
       await ctx.importer.shutdown();
       db.close();

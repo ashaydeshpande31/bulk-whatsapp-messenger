@@ -128,6 +128,38 @@ export class WebJsProvider extends BaseProvider {
     return Boolean(await this._resolve(phone));
   }
 
+  /**
+   * Saves the number to WhatsApp's contacts and the phone's address book.
+   * A number the phone already has is left alone ('existing'), so it is never overwritten or deleted later.
+   */
+  async saveContact(phone, name) {
+    if (this.state !== 'ready' || !this.client) return false;
+    try {
+      const chatId = await this._resolve(phone);
+      if (chatId) {
+        const existing = await this.client.getContactById(chatId);
+        if (existing?.isMyContact) return 'existing';
+      }
+      const [first, ...rest] = String(name || phone).trim().split(/\s+/);
+      await this.client.saveOrEditAddressbookContact(phone, first, rest.join(' '), true);
+      return 'saved';
+    } catch (err) {
+      this.logger.warn({ err: err.message }, 'Contact could not be saved on the phone');
+      return false;
+    }
+  }
+
+  async deleteContact(phone) {
+    if (this.state !== 'ready' || !this.client) return false;
+    try {
+      await this.client.deleteAddressbookContact(phone);
+      return true;
+    } catch (err) {
+      this.logger.warn({ err: err.message }, 'Contact could not be removed from the phone');
+      return false;
+    }
+  }
+
   async send(phone, { text, attachment, typing }) {
     const chatId = await this._resolve(phone);
     if (!chatId) throw providerError('This number is not registered on WhatsApp.', { permanent: true });

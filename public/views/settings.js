@@ -22,7 +22,7 @@ export default async function settings(root) {
       num('maxUnregisteredInRow', 'Pause after this many numbers in a row that are not on WhatsApp', 'Protects the account from a bad list. 0 turns it off.', { min: 0 }),
       num('maxAttempts', 'Tries per message', 'For temporary errors', { min: 1 }), num('maxConsecutiveFailures', 'Stop after this many failures in a row', 'Protects the account if something is wrong', { min: 1 }))),
     h('div', { class: 'card' }, h('h3', null, ico('shield'), 'Look like a real person'),
-      h('div', { class: 'col' }, chk('warmUp', 'Warm-up: start at 10 messages a day and add 5 each day until the daily limit'), chk('typingSimulation', 'Show "typing…" for a few seconds before each message'))),
+      h('div', { class: 'col' }, chk('warmUp', 'Warm-up: start at 10 messages a day and add 5 each day until the daily limit'), chk('typingSimulation', 'Show "typing…" for a few seconds before each message'), chk('saveContacts', 'Save each number in the phone\'s contacts just before messaging it (uses the name from your list)'))),
     h('div', { class: 'card' }, h('h3', null, 'Allowed sending hours'),
       h('label', { class: 'check' }, wOn, h('span', null, 'Only send between these times (server local time)')), h('div', { class: 'sp' }),
       h('div', { class: 'form-grid' }, field('From', wStart), field('Until', wEnd))),

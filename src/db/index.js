@@ -116,6 +116,9 @@ const MIGRATIONS = [
   );
   CREATE INDEX idx_activity_campaign ON activity(campaign_id, id);
   `,
+  /* 2 */ `
+  ALTER TABLE contacts ADD COLUMN saved_on_phone INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 /**

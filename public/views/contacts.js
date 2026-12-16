@@ -1,4 +1,4 @@
-import { api, btn, clear, confirmDialog, debounce, download, empty, fail, field, fmtDate, fmtNum, h, ico, modal, pager, toast } from '../js/core.js';
+import { api, btn, clear, confirmDialog, debounce, download, empty, fail, field, fmtDate, fmtNum, h, ico, modal, onEvent, pager, toast } from '../js/core.js';
 
 export default async function contacts(root, { navigate }) {
   const q = { search: '', tag: '', optedOut: '', page: 1 };
@@ -43,6 +43,32 @@ export default async function contacts(root, { navigate }) {
     modal({ title, body: field('Tags', t, 'Comma separated'), actions: [{ label: 'Cancel' }, { label: 'Apply', cls: 'primary', onClick: async () => { const tags = t.value.split(',').map((x) => x.trim()).filter(Boolean); if (!tags.length) { toast('Type at least one tag', 'warn'); return false; } await bulk(action, tags); return true; } }] });
   }
 
+  /* ---- phone contacts: save every number on the phone in one go, and remove them again ---- */
+  const phoneBox = h('div');
+  let pb = null;
+  const paintPhone = () => {
+    if (!pb || !pb.supported) { clear(phoneBox); return; }
+    const pct = pb.total ? Math.round((pb.done / pb.total) * 100) : 0;
+    const go = async (path, body) => { try { await api(path, { method: 'POST', body }); } catch (e) { fail(e); } };
+    clear(phoneBox).append(h('div', { class: 'card', style: 'margin-bottom:14px' },
+      h('h3', null, ico('users'), 'Phone contacts ', h('small', null, 'optional: WhatsApp sees saved numbers as people you know')),
+      pb.running
+        ? h('div', null,
+            h('p', { class: 'muted' }, `${pb.mode === 'save' ? 'Saving' : 'Removing'} numbers… ${fmtNum(pb.done)} of ${fmtNum(pb.total)} (${pct}%). It goes slowly on purpose, about 3 seconds each.`),
+            h('div', { class: 'bar-track' }, h('div', { class: 'bar-fill live', style: `width:${pct}%` })), h('div', { class: 'sp' }),
+            btn('Stop', { cls: 'sm', onClick: () => go('/phonebook/cancel') }))
+        : h('div', null,
+            h('p', { class: 'muted' }, `${fmtNum(pb.onPhone)} saved on the phone by this app · ${fmtNum(pb.notYetSaved)} not saved yet. Numbers your phone already had are never changed or removed.`),
+            pb.finishedAt ? h('p', null, `Last run: ${fmtNum(pb.changed)} done${pb.skipped ? `, ${fmtNum(pb.skipped)} already on the phone` : ''}${pb.failed ? `, ${fmtNum(pb.failed)} failed` : ''}.`) : null,
+            h('div', { class: 'row wrap' },
+              btn('Save all on the phone', { icon: 'users', cls: 'sm primary', onClick: async () => { if (await confirmDialog('Save all numbers on the phone?', `${fmtNum(pb.notYetSaved)} contact(s) will be added to the contacts of the phone linked to WhatsApp, using the names from your list. It takes about 3 seconds per number.`, 'Save them')) go('/phonebook/save', {}); } }),
+              btn('Remove saved numbers from the phone', { icon: 'trash', cls: 'sm', onClick: async () => { if (await confirmDialog('Remove them from the phone?', `${fmtNum(pb.onPhone)} number(s) that this app saved will be deleted from the phone's contacts. Your contacts here in the app stay.`, 'Remove', true)) go('/phonebook/remove', {}); } })))));
+  };
+  const loadPhone = async () => { try { pb = await api('/phonebook'); paintPhone(); } catch { /* not important */ } };
+  const stopPhone = onEvent('phonebook', (d) => { pb = d; paintPhone(); });
+  loadPhone();
+  root.insertBefore(phoneBox, body);
+
   async function draw() {
     const params = new URLSearchParams({ page: q.page, pageSize: 15, sort: 'created_at', order: 'desc', ...Object.fromEntries(Object.entries({ search: q.search, tag: q.tag, optedOut: q.optedOut }).filter(([, v]) => v)) });
     let res, st;
@@ -86,5 +112,5 @@ export default async function contacts(root, { navigate }) {
     if (document.activeElement === document.body && q.search) { search.focus(); search.setSelectionRange(search.value.length, search.value.length); }
   }
   await draw();
-  return () => { alive = false; };
+  return () => { alive = false; stopPhone?.(); };
 }

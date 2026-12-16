@@ -59,7 +59,7 @@ export default async function privacy(root) {
       h('p', { class: 'muted' }, 'Everything is deleted from this computer for good. Nothing is kept anywhere else.'),
       eraseRow('imports', 'Uploaded contact files', 'Removes the lists read from your files. Your saved contacts stay.'),
       eraseRow('history', 'Campaign history', 'Removes campaigns, every sent message, the activity log and attachments.'),
-      eraseRow('contacts', 'All contacts', 'Removes every saved contact and opt-out.'),
+      eraseRow('contacts', 'All contacts', 'Removes every saved contact and opt-out. Numbers saved on the phone stay there: remove them first on the Contacts page.'),
       eraseRow('whatsapp', 'WhatsApp login', 'Logs out and deletes the saved login. You will scan a new QR code next time.', 'Log out'),
       eraseRow('everything', 'Everything above', 'Contacts, files, campaigns, messages and the WhatsApp login.', 'Delete all')));
 }

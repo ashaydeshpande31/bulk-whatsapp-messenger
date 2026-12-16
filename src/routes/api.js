@@ -12,7 +12,7 @@ function sendCsv(res, filename, csv) {
 }
 
 export function createApiRouter(ctx) {
-  const { config, privacy, settings, contacts, importer, templates, campaigns, analytics, reports, provider, engine, events, db } = ctx;
+  const { config, phonebook, privacy, settings, contacts, importer, templates, campaigns, analytics, reports, provider, engine, events, db } = ctx;
   const r = express.Router();
 
   const memoryUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: config.MAX_UPLOAD_MB * 1024 * 1024, files: 1 } });
@@ -58,6 +58,13 @@ export function createApiRouter(ctx) {
     await provider.logout();
     res.json(provider.getStatus());
   });
+
+  /* ---------- phone contacts (save numbers on the phone, and remove them again) ---------- */
+  const scope = z.object({ campaignId: z.number().int().positive().optional() });
+  r.get('/phonebook', (_req, res) => res.json(phonebook.status()));
+  r.post('/phonebook/save', (req, res) => res.json(phonebook.save(parse(scope, req.body ?? {}).campaignId)));
+  r.post('/phonebook/remove', (req, res) => res.json(phonebook.remove(parse(scope, req.body ?? {}).campaignId)));
+  r.post('/phonebook/cancel', (_req, res) => res.json(phonebook.cancel()));
 
   /* ---------- privacy ---------- */
   r.get('/privacy', (_req, res) => res.json(privacy.report()));

@@ -161,7 +161,7 @@ export function connectEvents(onState) {
   es = new EventSource(authedUrl('/events'));
   es.onopen = () => onState?.(true);
   es.onerror = () => onState?.(false);
-  for (const t of ['snapshot', 'whatsapp', 'progress', 'message', 'optout']) {
+  for (const t of ['snapshot', 'whatsapp', 'progress', 'message', 'optout', 'phonebook']) {
     es.addEventListener(t, (e) => {
       let data = null;
       try { data = JSON.parse(e.data); } catch { /* ignore */ }

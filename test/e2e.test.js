@@ -683,3 +683,49 @@ describe('Account-safety defaults', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });
+
+describe('Saving contacts before messaging', () => {
+  test('numbers are saved on the phone first, only when the setting is on', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwm-save-'));
+    const t = await boot(dir);
+    await t.call('PUT', '/api/settings', { delayMinSec: 0, delayMaxSec: 0, batchSize: 0 });
+    await t.call('POST', '/api/contacts', { name: 'Asha Rao', phone: '9822011223' });
+    const run = async (name) => {
+      const c = await t.call('POST', '/api/campaigns', { name, body: `Hi ${name}`, audience: { all: true } });
+      await t.call('POST', `/api/campaigns/${c.data.id}/start`);
+      await waitForStatus(t, c.data.id, 'completed');
+    };
+    await run('one');
+    assert.equal(t.ctx.provider.savedContacts, undefined, 'off by default');
+    await t.call('PUT', '/api/settings', { saveContacts: true });
+    await run('two');
+    assert.deepEqual(t.ctx.provider.savedContacts, [{ phone: '919822011223', name: 'Asha Rao' }]);
+    await t.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('Phone contacts in one go', () => {
+  test('saves everyone at once, leaves numbers the phone already has, and removes only what it saved', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwm-phonebook-'));
+    const t = await boot(dir);
+    for (const [n, p] of [['Asha', '9822011223'], ['Bhavna', '9822011224'], ['Old friend', '9822015555']]) await t.call('POST', '/api/contacts', { name: n, phone: p });
+    const done = () => waitFor(async () => { const s = (await t.call('GET', '/api/phonebook')).data; return s.running ? null : s; });
+
+    assert.equal((await t.call('POST', '/api/phonebook/save', {})).data.total, 3);
+    let s = await done();
+    assert.equal(s.changed, 2);
+    assert.equal(s.skipped, 1, 'the phone already had one');
+    assert.equal(s.onPhone, 2);
+    assert.deepEqual(t.ctx.provider.savedContacts.map((c) => c.name).sort(), ['Asha', 'Bhavna']);
+
+    assert.equal((await t.call('POST', '/api/phonebook/remove', {})).data.total, 2);
+    s = await done();
+    assert.equal(s.onPhone, 0);
+    assert.deepEqual(t.ctx.provider.deletedContacts.sort(), ['919822011223', '919822011224']);
+    assert.ok(!t.ctx.provider.deletedContacts.includes('919822015555'), 'a number the phone already had is never removed');
+    assert.equal((await t.call('POST', '/api/phonebook/remove', {})).data.error.code, 'NOTHING_TO_DO');
+    await t.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});

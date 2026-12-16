@@ -45,6 +45,17 @@ export class MockProvider extends BaseProvider {
     return { id };
   }
 
+  async saveContact(phone, name) {
+    if (phone.endsWith('5555')) return 'existing'; // pretend the phone already had this one
+    (this.savedContacts ??= []).push({ phone, name });
+    return 'saved';
+  }
+
+  async deleteContact(phone) {
+    (this.deletedContacts ??= []).push(phone);
+    return true;
+  }
+
   /** Dev/test helper: pretend a contact replied. */
   simulateIncoming(phone, text) {
     this.emit('incoming', { phone, text });
