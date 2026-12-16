@@ -252,6 +252,13 @@ export default async function dashboard(root, { navigate }) {
 
   async function draw() {
     const [o, st] = await Promise.all([api('/analytics/overview'), api('/status')]);
+    // an older server (not restarted after an update) may not send the newer fields: fall back instead of breaking
+    o.last90Days ??= o.last30Days ?? [];
+    o.recentActivity ??= [];
+    o.recentCampaigns ??= [];
+    o.topProblems ??= [];
+    o.contacts.optedOutLast30Days ??= 0;
+    o.today.configuredCap ??= o.today.dailyCap;
     store.status = st;
     if (!alive) return;
     lastOverview = o;
@@ -301,7 +308,10 @@ export default async function dashboard(root, { navigate }) {
   }
 
   clear(holder).append(skeleton());
-  try { await draw(); } catch (e) { clear(holder); fail(e); }
+  try { await draw(); } catch (e) {
+    console.error(e);
+    clear(holder).append(banner('bad', 'The dashboard could not load', `${e.message ?? e}. Close the app window, start it again (Start Bulk Messenger), then press Ctrl+F5.`));
+  }
   first = false;
   void first;
   const redraw = debounce(() => { if (alive) draw().catch(() => {}); }, 1500);
