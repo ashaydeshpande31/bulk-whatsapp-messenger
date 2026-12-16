@@ -49,10 +49,40 @@ export default async function connect(root) {
           ? banner('good', 'Official API', 'You are using the WhatsApp Business Cloud API. Messages to people who have not messaged you in the last 24 hours must use an approved template.')
           : banner('info', 'Demo mode', 'The mock provider lets you try the whole app without WhatsApp. Numbers ending in 0000, 1111, 2222 or 3333 imitate different problems.'));
 
-    const parts = [h('div', { class: 'grid g2' }, left, how)];
+    const parts = [modeCard(wa), h('div', { class: 'sp' }), h('div', { class: 'grid g2' }, left, how)];
     if (isMock) parts.push(h('div', { class: 'sp' }), simulator());
     clear(box).append(...parts);
     void st;
+  }
+
+  /** Switch between Demo (nothing is sent) and Real (your WhatsApp) right here, no .env editing. */
+  function modeCard(wa) {
+    const mode = wa.mode ?? (wa.provider === 'mock' ? 'demo' : 'real');
+    const realName = wa.provider === 'cloud' ? 'the official WhatsApp Cloud API' : 'your own WhatsApp (QR code)';
+    async function change(next) {
+      if (next === mode) return;
+      if (next === 'real' && !(await confirmDialog(
+        'Switch to REAL mode?',
+        `Messages will really be sent through ${realName}. Use a spare number, send only to people who agreed to hear from you, and keep the safe limits on. Your demo campaigns stay as they are; nothing from demo mode is sent again.`,
+        'Yes, use real WhatsApp', true))) return;
+      try {
+        await api('/mode', { method: 'POST', body: { mode: next, confirm: true } });
+        store.status = await api('/status');
+        toast(next === 'real' ? 'Real mode. Scan the QR code below to link WhatsApp.' : 'Demo mode. Nothing will be sent.', next === 'real' ? 'warn' : 'info');
+        draw(await api('/whatsapp/status'));
+      } catch (e) { fail(e); }
+    }
+    const blocked = store.status?.mode?.blocker;
+    const seg = (key, label, sub) => h('button', {
+      type: 'button', class: `mode-opt ${mode === key ? 'on' : ''} ${key}`, 'aria-pressed': String(mode === key),
+      onClick: () => change(key),
+    }, h('b', null, label), h('small', null, sub));
+    return h('div', { class: 'card' },
+      h('h3', null, 'Mode'),
+      h('div', { class: 'mode-switch' },
+        seg('demo', 'Demo mode', 'Practice only. Nothing is sent.'),
+        seg('real', 'Real mode', 'Sends real WhatsApp messages.')),
+      blocked ? h('p', { class: 'muted' }, blocked) : h('p', { class: 'muted' }, 'You can switch any time while no campaign is running. Your WhatsApp login is kept, so switching back needs no new QR code.'));
   }
 
   function simulator() {

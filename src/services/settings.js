@@ -34,8 +34,11 @@ const PatchSchema = SettingsSchema.partial();
 export function createSettingsService(ctx) {
   const { db, config } = ctx;
 
+  /** Real WhatsApp Web (not demo, not the official API) gets the strict safety defaults. */
+  const isReal = () => (ctx.provider?.name ?? config.PROVIDER) === 'webjs';
+
   /** The most messages per day this server will ever send (0 = no ceiling). */
-  const hardCap = () => config.MAX_DAILY_MESSAGES ?? (config.PROVIDER === 'webjs' ? 30 : 0);
+  const hardCap = () => config.MAX_DAILY_MESSAGES ?? (isReal() ? 30 : 0);
 
   const defaults = () => ({
     dailyCap: Math.min(100, hardCap() || 100),
@@ -47,8 +50,8 @@ export function createSettingsService(ctx) {
     maxAttempts: 2,
     maxConsecutiveFailures: 5,
     // for real WhatsApp, only send in the daytime by default
-    sendWindow: { enabled: config.PROVIDER === 'webjs', start: '09:00', end: '21:00' },
-    warmUp: config.PROVIDER === 'webjs',
+    sendWindow: { enabled: isReal(), start: '09:00', end: '21:00' },
+    warmUp: isReal(),
     typingSimulation: true,
     saveContacts: false, // opt-in: it adds every number to the phone's contacts
     maxUnregisteredInRow: 4,
@@ -124,6 +127,9 @@ export function createSettingsService(ctx) {
       cache = null;
       ctx.engine?.wake();
       return this.get();
+    },
+    reload() {
+      cache = null;
     },
     defaults,
   };

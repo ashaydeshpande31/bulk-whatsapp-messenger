@@ -7,7 +7,7 @@ import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { createLogger } from './logger.js';
 import { openDb } from './db/index.js';
-import { createProvider } from './providers/index.js';
+import { createHub } from './providers/index.js';
 import { createRoutes } from './routes/index.js';
 import { createAnalyticsService } from './services/analytics.js';
 import { createCampaignsService } from './services/campaigns.js';
@@ -37,14 +37,14 @@ function apiKeyAuth(config) {
   };
 }
 
-export function createApp(config, { logger } = {}) {
+export function createApp(config, { logger, providerFactory } = {}) {
   const log = logger ?? createLogger(config);
   const db = openDb(config);
   const ctx = { config, logger: log, db };
 
   ctx.events = createEventBus();
   ctx.settings = createSettingsService(ctx);
-  ctx.provider = createProvider(ctx);
+  ctx.provider = createHub(ctx, providerFactory);
   ctx.contacts = createContactsService(ctx);
   ctx.importer = createImporterService(ctx);
   ctx.templates = createTemplatesService(ctx);

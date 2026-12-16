@@ -25,7 +25,9 @@ function connPill(s) {
   const state = s?.state ?? 'disconnected';
   pill.className = `conn-pill ${state}`;
   const names = { ready: 'WhatsApp connected', qr: 'Scan the QR code', initializing: 'Starting…', authenticated: 'Logging in…', error: 'Connection problem', disconnected: 'Not connected' };
-  const txt = (s?.provider === 'mock' && state === 'ready') ? 'Demo mode (nothing is sent)' : names[state] ?? state;
+  const demo = s?.provider === 'mock';
+  const txt = demo ? 'Demo mode (nothing is sent)' : names[state] ?? state;
+  $('#demo-strip')?.classList.toggle('hidden', !demo);
   pill.lastElementChild.textContent = txt;
   store.wa = s;
 }
@@ -80,6 +82,7 @@ function showGate(msg) {
 }
 
 async function boot() {
+  const hadKey = Boolean(store.key); // a refused key is cleared by the auth listener, so remember that one was tried
   try {
     const s = await api('/status');
     store.status = s;
@@ -90,10 +93,14 @@ async function boot() {
     if (!window.__booted) { window.__booted = true; window.addEventListener('hashchange', route); }
     route();
   } catch (e) {
-    if (e.status === 401) showGate(store.key ? 'That key was not accepted.' : null);
-    else { $('#app').classList.remove('hidden'); fail(e); }
+    if (e.status === 401) showGate(hadKey ? 'That key was not accepted. It must be exactly the API_KEY line in your .env file. If you just edited .env, stop the server (Ctrl+C) and run npm start again.' : null);
+    else { showGate(`Could not open the dashboard: ${e.message ?? e}`); console.error(e); }
   }
 }
+
+// if anything in the page breaks, say so on the login screen instead of failing silently
+window.addEventListener('error', (e) => { const n = $('#gate-error'); if (n) { n.textContent = `Page error: ${e.message}`; n.classList.remove('hidden'); } });
+window.addEventListener('unhandledrejection', (e) => { const n = $('#gate-error'); if (n) { n.textContent = `Page error: ${e.reason?.message ?? e.reason}`; n.classList.remove('hidden'); } });
 
 buildNav();
 setTheme(document.documentElement.getAttribute('data-theme') || 'dark');
@@ -114,6 +121,9 @@ $('#privacy-btn').addEventListener('click', () => { setPrivate(!isPrivate()); to
 startAutoLock(() => { if (store.status?.authRequired && store.key) lockNow(); });
 $('#gate-form').addEventListener('submit', (e) => {
   e.preventDefault();
+  const note = $('#gate-error');
+  note.textContent = 'Checking the key…';
+  note.classList.remove('hidden');
   store.setKey($('#gate-key').value.trim(), $('#gate-remember').checked);
   $('#gate-key').value = '';
   boot();

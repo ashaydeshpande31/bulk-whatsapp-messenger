@@ -6,7 +6,9 @@ import { after, before, describe, test } from 'node:test';
 import Papa from 'papaparse';
 import XLSX from 'xlsx';
 import { createApp } from '../src/app.js';
+import { MockProvider } from '../src/providers/mock.js';
 import { textToTable } from '../src/utils/ocr.js';
+import { findBrowser, friendlyStartError } from '../src/utils/browser.js';
 import { loadConfig } from '../src/config.js';
 
 const API_KEY = 'test-api-key-1234567890';
@@ -283,7 +285,7 @@ describe('Bulk WhatsApp Messenger backend, full workflow (mock provider)', () =>
     assert.equal(neha.status, 'sent');
     assert.equal(neha.attempts, 2);
 
-    const outbox = t.ctx.provider.outbox;
+    const outbox = t.ctx.provider.active.outbox;
     assert.equal(outbox.length, 4);
     assert.ok(outbox.every((o) => o.text.endsWith('Reply STOP to opt out')));
     assert.ok(outbox.some((o) => /^(Hello|Hi) Rahul Patil, we are meeting in Amravati this Friday\./.test(o.text)));
@@ -372,7 +374,7 @@ describe('Bulk WhatsApp Messenger backend, full workflow (mock provider)', () =>
   });
 
   test('opt-out by reply: contact is blocked, pending messages skipped, confirmation sent', async () => {
-    const before = t.ctx.provider.outbox.length;
+    const before = t.ctx.provider.active.outbox.length;
     const r = await t.call('POST', '/api/dev/incoming', { phone: '919876543210', text: ' stop! ' });
     assert.equal(r.status, 202);
     const rahul = await waitFor(async () => {
@@ -380,8 +382,8 @@ describe('Bulk WhatsApp Messenger backend, full workflow (mock provider)', () =>
       return x.optedOut ? x : null;
     });
     assert.equal(rahul.optOutSource, 'reply');
-    await waitFor(() => t.ctx.provider.outbox.length > before);
-    assert.match(t.ctx.provider.outbox.at(-1).text, /unsubscribed/);
+    await waitFor(() => t.ctx.provider.active.outbox.length > before);
+    assert.match(t.ctx.provider.active.outbox.at(-1).text, /unsubscribed/);
 
     // an unknown number that says STOP is remembered too
     await t.call('POST', '/api/dev/incoming', { phone: '919811122233', text: 'Unsubscribe' });
@@ -416,7 +418,7 @@ describe('Bulk WhatsApp Messenger backend, full workflow (mock provider)', () =>
     const c = await t.call('POST', '/api/campaigns', { name: 'With poster', body: 'Poster for {name}', audience: { contactIds: [1] }, attachmentId: up.data.id, startNow: true });
     assert.equal(c.data.attachment.filename, 'poster.png');
     await waitForStatus(t, c.data.id, 'completed');
-    assert.ok(t.ctx.provider.outbox.some((o) => o.attachment === 'poster.png' && o.text.startsWith('Poster for')));
+    assert.ok(t.ctx.provider.active.outbox.some((o) => o.attachment === 'poster.png' && o.text.startsWith('Poster for')));
   });
 
   test('scheduling: a scheduled campaign starts by itself when its time comes', async () => {
@@ -561,7 +563,7 @@ describe('Restart safety', () => {
     assert.equal(after.counts.pending, 1);
     const msgs = (await t.call('GET', `/api/campaigns/${c.data.id}/messages?status=failed`)).data.items;
     assert.equal(msgs[0].reason, 'interrupted');
-    assert.equal(t.ctx.provider.outbox.length, 0, 'nothing was re-sent on startup');
+    assert.equal(t.ctx.provider.active.outbox.length, 0, 'nothing was re-sent on startup');
 
     await t.call('POST', `/api/campaigns/${c.data.id}/resume`);
     const done = await waitForStatus(t, c.data.id, 'completed');
@@ -696,10 +698,10 @@ describe('Saving contacts before messaging', () => {
       await waitForStatus(t, c.data.id, 'completed');
     };
     await run('one');
-    assert.equal(t.ctx.provider.savedContacts, undefined, 'off by default');
+    assert.equal(t.ctx.provider.active.savedContacts, undefined, 'off by default');
     await t.call('PUT', '/api/settings', { saveContacts: true });
     await run('two');
-    assert.deepEqual(t.ctx.provider.savedContacts, [{ phone: '919822011223', name: 'Asha Rao' }]);
+    assert.deepEqual(t.ctx.provider.active.savedContacts, [{ phone: '919822011223', name: 'Asha Rao' }]);
     await t.stop();
     fs.rmSync(dir, { recursive: true, force: true });
   });
@@ -717,15 +719,81 @@ describe('Phone contacts in one go', () => {
     assert.equal(s.changed, 2);
     assert.equal(s.skipped, 1, 'the phone already had one');
     assert.equal(s.onPhone, 2);
-    assert.deepEqual(t.ctx.provider.savedContacts.map((c) => c.name).sort(), ['Asha', 'Bhavna']);
+    assert.deepEqual(t.ctx.provider.active.savedContacts.map((c) => c.name).sort(), ['Asha', 'Bhavna']);
 
     assert.equal((await t.call('POST', '/api/phonebook/remove', {})).data.total, 2);
     s = await done();
     assert.equal(s.onPhone, 0);
-    assert.deepEqual(t.ctx.provider.deletedContacts.sort(), ['919822011223', '919822011224']);
-    assert.ok(!t.ctx.provider.deletedContacts.includes('919822015555'), 'a number the phone already had is never removed');
+    assert.deepEqual(t.ctx.provider.active.deletedContacts.sort(), ['919822011223', '919822011224']);
+    assert.ok(!t.ctx.provider.active.deletedContacts.includes('919822015555'), 'a number the phone already had is never removed');
     assert.equal((await t.call('POST', '/api/phonebook/remove', {})).data.error.code, 'NOTHING_TO_DO');
     await t.stop();
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('Switching between demo and real mode in the app', () => {
+  test('switch, remember the choice, and refuse while a campaign is waiting', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwm-mode-'));
+    // a stand-in for the real provider, so the test never opens WhatsApp or Chrome
+    const factory = (ctx, name) => {
+      const p = new MockProvider(ctx);
+      if (name === 'webjs') p.name = 'webjs';
+      return p;
+    };
+    const open = async () => {
+      const instance = createApp(makeConfig(dir), { providerFactory: factory });
+      const server = await new Promise((r) => { const s = instance.app.listen(0, '127.0.0.1', () => r(s)); });
+      await instance.start();
+      const base = `http://127.0.0.1:${server.address().port}`;
+      const call = async (method, url, body) => {
+        const res = await fetch(base + url, { method, headers: { 'x-api-key': API_KEY, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+        return { status: res.status, data: await res.json() };
+      };
+      return { instance, call, async stop() { server.close(); await instance.close(); } };
+    };
+
+    let t = await open();
+    assert.equal((await t.call('GET', '/api/mode')).data.mode, 'demo');
+    assert.equal((await t.call('POST', '/api/mode', { mode: 'real' })).data.error.code, 'CONFIRM_REQUIRED');
+    assert.equal((await t.call('POST', '/api/mode', { mode: 'banana' })).status, 400);
+
+    const real = await t.call('POST', '/api/mode', { mode: 'real', confirm: true });
+    assert.equal(real.data.mode, 'real');
+    const st = (await t.call('GET', '/api/status')).data;
+    assert.equal(st.whatsapp.provider, 'webjs');
+    assert.equal(st.mode.mode, 'real');
+    assert.ok(st.settings.dailyCap <= 30, 'real WhatsApp keeps the strict daily limit');
+    assert.equal(st.settings.sendWindow.enabled, true, 'real WhatsApp keeps daytime-only sending');
+    assert.equal((await t.call('POST', '/api/dev/incoming', { phone: '919999999999', text: 'x' })).status, 404, 'demo helpers are off in real mode');
+    await t.stop();
+
+    // the choice survives a restart
+    t = await open();
+    assert.equal((await t.call('GET', '/api/mode')).data.mode, 'real');
+
+    // contacts so a campaign can be created, then a scheduled one blocks switching
+    await t.call('POST', '/api/contacts', { name: 'Test One', phone: '+919000012345' });
+    const sched = await t.call('POST', '/api/campaigns', { name: 'Later', body: 'Hi {name}', audience: { all: true }, scheduledAt: new Date(Date.now() + 3600_000).toISOString() });
+    assert.equal(sched.status, 201, JSON.stringify(sched.data));
+    const locked = await t.call('POST', '/api/mode', { mode: 'demo' });
+    assert.equal(locked.data.error.code, 'MODE_LOCKED');
+    assert.equal((await t.call('GET', '/api/mode')).data.mode, 'real');
+    await t.call('POST', `/api/campaigns/${sched.data.id}/cancel`);
+    assert.equal((await t.call('POST', '/api/mode', { mode: 'demo' })).data.mode, 'demo');
+    assert.equal((await t.call('GET', '/api/status')).data.whatsapp.provider, 'mock');
+    await t.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('Finding the browser', () => {
+  test('returns nothing when no browser is installed in the usual places', () => {
+    assert.equal(findBrowser({ PROGRAMFILES: 'Z:\\nope', 'PROGRAMFILES(X86)': 'Z:\\nope', LOCALAPPDATA: 'Z:\\nope' }, 'win32'), undefined);
+  });
+  test('start-up errors are explained in plain words', () => {
+    assert.match(friendlyStartError(new Error('Could not find Chrome (ver. 146.0.7680.31). This can occur if either')), /Install Google Chrome/);
+    assert.match(friendlyStartError(new Error('The browser is already running for C:\\x')), /hidden Chrome/);
+    assert.equal(friendlyStartError(new Error('boom')), 'boom');
   });
 });

@@ -31,6 +31,7 @@ export function createApiRouter(ctx) {
     const wa = provider.getStatus();
     res.json({
       whatsapp: { ...wa, qr: undefined, hasQr: Boolean(wa.qr) },
+      mode: provider.info(),
       engine: engine.status(),
       contacts: contacts.stats(),
       settings: settings.get(),
@@ -47,6 +48,16 @@ export function createApiRouter(ctx) {
     '/events',
     sseHandler(events, () => ({ whatsapp: provider.getStatus(), engine: engine.status() })),
   );
+
+  /* ---------- demo / real mode (switchable from the dashboard) ---------- */
+  r.get('/mode', (_req, res) => res.json(provider.info()));
+  r.post('/mode', async (req, res) => {
+    const { mode, confirm } = parse(z.object({ mode: z.enum(['demo', 'real']), confirm: z.boolean().optional() }), req.body ?? {});
+    if (mode === 'real' && provider.mode !== 'real' && confirm !== true) {
+      throw badRequest('CONFIRM_REQUIRED', 'Switching to real mode needs your confirmation (confirm: true).');
+    }
+    res.json(await provider.switchTo(mode));
+  });
 
   /* ---------- WhatsApp connection ---------- */
   r.get('/whatsapp/status', (_req, res) => res.json(provider.getStatus()));

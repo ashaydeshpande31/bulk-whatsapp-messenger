@@ -87,9 +87,11 @@ API_KEY=paste-your-random-characters-here
 
 Save the file. Keep this key somewhere safe, you will type it on the dashboard login. **Never share it and never upload your .env file to GitHub.**
 
-### Step 4. Tell it where Chrome is (only if needed)
+### Step 4. Chrome (usually nothing to do)
 
-In the same .env file, find this line, remove the `#` at the start, and check the path is right for your computer:
+The app finds Google Chrome (or Microsoft Edge) by itself. When you start it, look for the line `Browser for WhatsApp Web` in the server window, it shows which one it found.
+
+Only if it says it cannot find Chrome: open .env, find the line below, remove the `#` at the start and put the right path for your computer:
 
 ```
 PUPPETEER_EXECUTABLE_PATH=C:\Program Files\Google\Chrome\Application\chrome.exe
@@ -97,25 +99,32 @@ PUPPETEER_EXECUTABLE_PATH=C:\Program Files\Google\Chrome\Application\chrome.exe
 
 ### Step 5. Try it first in demo mode (nothing is sent)
 
-In .env set `PROVIDER=mock`. Then run `npm start` and open http://localhost:4000, enter your API key, and click around. This is the best way to learn the app without any risk.
+Run `npm start` and open http://localhost:4000, enter your API key and click around. Go to **Connection**: at the top there is a switch, **Demo mode** (nothing is sent) and **Real mode**. Stay on Demo first. An orange bar at the top tells you when demo mode is on. This is the best way to learn the app without any risk.
 
 ### Step 6. Send for real
 
-1. In .env change it to `PROVIDER=webjs` (and stop the server with Ctrl+C)
-2. Run `npm start` again and open http://localhost:4000
-3. Go to **Connection** and wait up to 3 minutes for the QR code
-4. On your phone open WhatsApp, go to Linked devices, Link a device and scan the QR
-5. Click **New campaign**, add your numbers, write the message
-6. First test with only your own number, then send to the real list
+1. Open **Connection** and click **Real mode**, then confirm (no need to edit .env or restart)
+2. Wait up to 3 minutes for the QR code
+3. On your phone open WhatsApp, go to Linked devices, Link a device and scan the QR
+4. Click **New campaign**, add your numbers, write the message
+5. First test with only your own number, then send to the real list
+
+You can only switch while no campaign is running, waiting or paused. The app remembers your choice next time. (The PROVIDER line in .env only decides the very first start.)
 
 ### Problems?
 
+- **"Could not find Chrome":** install Google Chrome, or do Step 4 above. Then restart
 - **No QR code:** close all Chrome windows, press Ctrl+C, run `npm start` again and wait 3 minutes
 - **"browser is already running":** a hidden Chrome from the last run is still open. Run this and start again:
   ```powershell
   Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*wa-session*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
   ```
-- **Dashboard says key not accepted:** you typed a different key than the one in .env
+- **Dashboard says key not accepted (or wont unlock):**
+  1. Stop the server with Ctrl+C and run `npm start` again. The server reads .env only when it starts, so a key you changed later is not used until you restart
+  2. Look at the server window. It prints a line like `API_KEY loaded from .env: 32 characters`. If the number is not the length of your key, the .env file is wrong. If it says the key is still the example value, you did not save your change
+  3. Open .env with `notepad .env` and check there is only ONE `API_KEY=` line, with no spaces, no quotes and no `#` in front
+  4. Make sure the file is really named `.env` (not `.env.txt`). Check with `dir .env*`
+  5. Type the key into the dashboard exactly as in .env. Copy and paste it, do not retype
 
 ## Tech
 
