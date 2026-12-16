@@ -39,26 +39,83 @@ This tool uses the unofficial WhatsApp Web method (you scan a QR code). WhatsApp
 
 For a big public service use the official WhatsApp Business Cloud API instead. This app supports that too (`PROVIDER=cloud`).
 
-## How to download and run
+## How to download and run (Windows)
 
-You need [Node.js](https://nodejs.org) (version 22.5 or newer) and Google Chrome.
+What you need first:
 
-```bash
+- [Node.js](https://nodejs.org) version 22.5 or newer (check with `node -v`)
+- Google Chrome
+- [Git](https://git-scm.com) (or just download the zip from GitHub)
+
+### Step 1. Download and install
+
+Open PowerShell and run:
+
+```powershell
 git clone https://github.com/ashaydeshpande31/bulk-whatsapp-messenger.git
 cd bulk-whatsapp-messenger
 npm install
-copy .env.example .env
-npm start
 ```
 
-Then:
+### Step 2. Make your .env file
 
-1. Open `.env` and set a long `API_KEY` (any password, 16+ letters). Set `PUPPETEER_EXECUTABLE_PATH` to your Chrome if needed.
-2. Open http://localhost:4000 and enter the API key.
-3. Go to **Connection** and scan the QR code with WhatsApp (Linked devices).
-4. Click **New campaign** and send.
+```powershell
+copy .env.example .env
+```
 
-To try it without sending anything, set `PROVIDER=mock` in `.env` (demo mode).
+### Step 3. Make your own API key
+
+The API key is the password of your dashboard. Make a random one with this command:
+
+```powershell
+-join ((48..57)+(65..90)+(97..122) | Get-Random -Count 32 | ForEach-Object {[char]$_})
+```
+
+It prints 32 random letters and numbers, like `aB3xK9...`. Copy that.
+
+Now open the .env file in Notepad:
+
+```powershell
+notepad .env
+```
+
+Find the line that says `API_KEY=` and paste your random key after it, with no spaces and no quotes:
+
+```
+API_KEY=paste-your-random-characters-here
+```
+
+Save the file. Keep this key somewhere safe, you will type it on the dashboard login. **Never share it and never upload your .env file to GitHub.**
+
+### Step 4. Tell it where Chrome is (only if needed)
+
+In the same .env file, find this line, remove the `#` at the start, and check the path is right for your computer:
+
+```
+PUPPETEER_EXECUTABLE_PATH=C:\Program Files\Google\Chrome\Application\chrome.exe
+```
+
+### Step 5. Try it first in demo mode (nothing is sent)
+
+In .env set `PROVIDER=mock`. Then run `npm start` and open http://localhost:4000, enter your API key, and click around. This is the best way to learn the app without any risk.
+
+### Step 6. Send for real
+
+1. In .env change it to `PROVIDER=webjs` (and stop the server with Ctrl+C)
+2. Run `npm start` again and open http://localhost:4000
+3. Go to **Connection** and wait up to 3 minutes for the QR code
+4. On your phone open WhatsApp, go to Linked devices, Link a device and scan the QR
+5. Click **New campaign**, add your numbers, write the message
+6. First test with only your own number, then send to the real list
+
+### Problems?
+
+- **No QR code:** close all Chrome windows, press Ctrl+C, run `npm start` again and wait 3 minutes
+- **"browser is already running":** a hidden Chrome from the last run is still open. Run this and start again:
+  ```powershell
+  Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*wa-session*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+  ```
+- **Dashboard says key not accepted:** you typed a different key than the one in .env
 
 ## Tech
 
