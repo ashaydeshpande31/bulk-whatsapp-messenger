@@ -2,14 +2,14 @@ import { isPrivate, setPrivate, startAutoLock } from './privacy.js';
 import { $, $$, api, clear, connectEvents, fail, h, ico, onAuthRequired, onEvent, skeleton, store, stopEvents, toast } from './core.js';
 
 const ROUTES = [
-  { path: '', title: 'Dashboard', icon: 'dash', label: 'Dashboard', load: () => import('../views/dashboard.js') },
-  { path: 'new', title: 'New campaign', icon: 'rocket', label: 'New campaign', load: () => import('../views/wizard.js') },
-  { path: 'campaigns', title: 'Campaigns', icon: 'list', label: 'Campaigns', load: () => import('../views/campaigns.js') },
-  { path: 'contacts', title: 'Contacts', icon: 'users', label: 'Contacts', load: () => import('../views/contacts.js') },
-  { path: 'templates', title: 'Templates', icon: 'doc', label: 'Templates', load: () => import('../views/templates.js') },
-  { path: 'connect', title: 'WhatsApp connection', icon: 'link', label: 'Connection', load: () => import('../views/connect.js') },
-  { path: 'privacy', title: 'Privacy', icon: 'shield', label: 'Privacy', load: () => import('../views/privacy.js') },
-  { path: 'settings', title: 'Settings', icon: 'gear', label: 'Settings', load: () => import('../views/settings.js') },
+  { path: '', group: 'Operate', title: 'Mission Control', icon: 'dash', label: 'Dashboard', load: () => import('../views/dashboard.js') },
+  { path: 'new', group: 'Operate', title: 'New campaign', icon: 'rocket', label: 'New campaign', load: () => import('../views/wizard.js') },
+  { path: 'campaigns', group: 'Operate', title: 'Campaigns', icon: 'list', label: 'Campaigns', load: () => import('../views/campaigns.js') },
+  { path: 'contacts', group: 'Audience', title: 'Contacts', icon: 'users', label: 'Contacts', load: () => import('../views/contacts.js') },
+  { path: 'templates', group: 'Audience', title: 'Templates', icon: 'doc', label: 'Templates', load: () => import('../views/templates.js') },
+  { path: 'connect', group: 'System', title: 'WhatsApp connection', icon: 'link', label: 'Connection', load: () => import('../views/connect.js') },
+  { path: 'privacy', group: 'System', title: 'Privacy', icon: 'shield', label: 'Privacy', load: () => import('../views/privacy.js') },
+  { path: 'settings', group: 'System', title: 'Settings', icon: 'gear', label: 'Settings', load: () => import('../views/settings.js') },
 ];
 
 let cleanup = null;
@@ -17,7 +17,11 @@ let navToken = 0;
 
 function buildNav() {
   const nav = clear($('#nav'));
-  for (const r of ROUTES) nav.append(h('a', { href: `#/${r.path}`, dataset: { path: r.path } }, ico(r.icon), h('span', null, r.label)));
+  let group = null;
+  for (const r of ROUTES) {
+    if (r.group !== group) { group = r.group; nav.append(h('div', { class: 'nav-label' }, group)); }
+    nav.append(h('a', { href: `#/${r.path}`, dataset: { path: r.path } }, ico(r.icon), h('span', null, r.label), r.path === 'connect' ? h('i', { class: 'nav-dot', id: 'nav-dot', title: 'WhatsApp connection' }) : null));
+  }
 }
 
 function connPill(s) {
@@ -29,6 +33,8 @@ function connPill(s) {
   const txt = demo ? 'Demo mode (nothing is sent)' : names[state] ?? state;
   $('#demo-strip')?.classList.toggle('hidden', !demo);
   pill.lastElementChild.textContent = txt;
+  const dot = $('#nav-dot');
+  if (dot) dot.className = `nav-dot ${demo ? 'demo' : state}`;
   store.wa = s;
 }
 

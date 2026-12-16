@@ -174,7 +174,8 @@ export const stopEvents = () => { es?.close(); es = null; };
 /* ----------------------------------------------------------- toasts etc. */
 export function toast(message, kind = 'good', ms = 4500) {
   const root = $('#toasts');
-  const t = h('div', { class: `toast ${kind}`, role: kind === 'bad' ? 'alert' : 'status' }, ico(kind === 'good' ? 'check' : kind === 'bad' ? 'x' : 'warn'), h('span', null, message));
+  if (kind === 'ok') kind = 'good';
+  const t = h('div', { class: `toast ${kind}`, role: kind === 'bad' ? 'alert' : 'status', style: `--tms:${ms}ms` }, ico(kind === 'good' ? 'check' : kind === 'bad' ? 'x' : kind === 'info' ? 'info' : 'warn'), h('span', null, message));
   root.append(t);
   const kill = () => { t.classList.add('out'); setTimeout(() => t.remove(), 300); };
   setTimeout(kill, ms);

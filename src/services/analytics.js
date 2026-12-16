@@ -19,16 +19,30 @@ export function createAnalyticsService(ctx) {
       const contacts = db.prepare('SELECT COUNT(*) total, COALESCE(SUM(opted_out),0) optedOut FROM contacts').get();
 
       const perDayRows = new Map(
-        db.prepare("SELECT sent_day d, COUNT(*) n FROM messages WHERE status='sent' AND sent_day >= ? GROUP BY sent_day").all(localDay(config.TIMEZONE, new Date(Date.now() - 29 * 864e5))).map((r) => [r.d, r.n]),
+        db.prepare("SELECT sent_day d, COUNT(*) n FROM messages WHERE status='sent' AND sent_day >= ? GROUP BY sent_day").all(localDay(config.TIMEZONE, new Date(Date.now() - 89 * 864e5))).map((r) => [r.d, r.n]),
       );
       const failedPerDay = new Map(
-        db.prepare("SELECT date(updated_at) d, COUNT(*) n FROM messages WHERE status='failed' AND updated_at >= datetime('now','-30 days') GROUP BY date(updated_at)").all().map((r) => [r.d, r.n]),
+        db.prepare("SELECT date(updated_at) d, COUNT(*) n FROM messages WHERE status='failed' AND updated_at >= datetime('now','-90 days') GROUP BY date(updated_at)").all().map((r) => [r.d, r.n]),
       );
-      const last30Days = [];
-      for (let i = 29; i >= 0; i--) {
+      const last90Days = [];
+      for (let i = 89; i >= 0; i--) {
         const d = localDay(config.TIMEZONE, new Date(Date.now() - i * 864e5));
-        last30Days.push({ date: d, sent: perDayRows.get(d) ?? 0, failed: failedPerDay.get(d) ?? 0 });
+        last90Days.push({ date: d, sent: perDayRows.get(d) ?? 0, failed: failedPerDay.get(d) ?? 0 });
       }
+      const last30Days = last90Days.slice(-30);
+
+      // one merged, newest-first feed of what happened: campaign events and people opting out
+      const feed = [
+        ...db
+          .prepare('SELECT a.id, a.campaign_id campaignId, c.name campaignName, a.level, a.type, a.message, a.created_at at FROM activity a LEFT JOIN campaigns c ON c.id = a.campaign_id ORDER BY a.id DESC LIMIT 15')
+          .all(),
+        ...db
+          .prepare("SELECT 'o' || id id, NULL campaignId, NULL campaignName, 'info' level, 'optout' type, 'A contact opted out and will not be messaged again' message, opted_out_at at FROM contacts WHERE opted_out = 1 AND opted_out_at IS NOT NULL ORDER BY opted_out_at DESC LIMIT 5")
+          .all(),
+      ]
+        .sort((x, y) => String(y.at).localeCompare(String(x.at)))
+        .slice(0, 12);
+      const optOuts30d = db.prepare("SELECT COUNT(*) n FROM contacts WHERE opted_out = 1 AND opted_out_at >= datetime('now','-30 days')").get().n;
 
       const delivery = db
         .prepare("SELECT COALESCE(SUM(delivery IN ('delivered','read')),0) delivered, COALESCE(SUM(delivery='read'),0) read FROM messages WHERE status='sent'")
@@ -36,14 +50,14 @@ export function createAnalyticsService(ctx) {
       const attempted = messages.sent + messages.failed;
       const topCampaigns = db
         .prepare(
-          `SELECT c.id, c.name, c.status,
+          `SELECT c.id, c.name, c.status, c.created_at createdAt, c.started_at startedAt, c.finished_at finishedAt,
              SUM(m.status='sent') sent, SUM(m.status='failed') failed, COUNT(*) total
            FROM campaigns c JOIN messages m ON m.campaign_id=c.id GROUP BY c.id ORDER BY c.id DESC LIMIT 5`,
         )
         .all();
 
       return {
-        contacts: { total: contacts.total, optedOut: contacts.optedOut, active: contacts.total - contacts.optedOut },
+        contacts: { total: contacts.total, optedOut: contacts.optedOut, active: contacts.total - contacts.optedOut, optedOutLast30Days: optOuts30d },
         campaigns,
         messages,
         successRate: attempted ? Math.round((messages.sent / attempted) * 1000) / 10 : null,
@@ -52,9 +66,13 @@ export function createAnalyticsService(ctx) {
         today: {
           date: day,
           sent: db.prepare("SELECT COUNT(*) n FROM messages WHERE sent_day=? AND status='sent'").get(day).n,
-          dailyCap: ctx.settings.effectiveDailyCap(),
+          dailyCap: ctx.settings.effectiveDailyCap(), // today's real limit (lower than the setting while warming up)
+          configuredCap: s.dailyCap, // the limit in Settings
+          warmUp: s.warmUp,
         },
+        last90Days,
         last30Days,
+        recentActivity: feed,
         topProblems: reasonsFor('1=1'),
         recentCampaigns: topCampaigns,
       };
