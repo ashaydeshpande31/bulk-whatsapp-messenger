@@ -71,10 +71,10 @@ export default async function wizard(root, { navigate }) {
     zone.addEventListener('drop', (e) => upload(e.dataTransfer.files[0]));
 
     /* Type or paste numbers by hand: handy for a first test with your own number. */
-    const typed = h('textarea', { rows: '5', placeholder: 'One person per line, for example:\nAsha Rao, 98765 43210\n+91 91234 56789\n\nA name is optional. Put your own number first to test.', 'aria-label': 'Type or paste phone numbers', style: 'width:100%;font-family:inherit' });
+    const typed = h('textarea', { rows: '5', placeholder: 'Aarav Sharma, +91 98765 43210\nDiya Patel, +91 91234 56789\nKabir Singh, +91 90000 11223', 'aria-label': 'Type or paste phone numbers', style: 'width:100%;font-family:inherit' });
     const typedCard = h('div', { class: 'card', style: 'margin-top:16px' },
       h('h3', null, ico('list'), 'Or type the numbers yourself ', h('small', null, 'best for a small test')),
-      h('p', { class: 'muted' }, 'No file needed. Type or paste numbers here, one per line. We check them in the next step before anything is sent.'),
+      h('p', { class: 'muted' }, 'One person per line, as name, number (the name is optional). Tip: put your own number first to test. We check them in the next step before anything is sent.'),
       typed,
       h('div', { class: 'row', style: 'margin-top:10px' }, btn('Use these numbers', { cls: 'primary', onClick: () => {
         const lines = typed.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
