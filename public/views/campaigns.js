@@ -1,4 +1,4 @@
-import { $, api, banner, btn, clear, confirmDialog, countUp, debounce, download, dur, empty, fail, fmtDate, fmtNum, h, ico, modal, onEvent, pager, reasonText, ring, skeleton, sparkBars, toast, ago } from '../js/core.js';
+import { $, api, banner, btn, chatBubble, clear, confirmDialog, countUp, debounce, download, dur, empty, fail, fmtDate, fmtNum, h, ico, modal, onEvent, pager, reasonText, ring, skeleton, sparkBars, toast, ago } from '../js/core.js';
 
 export default async function campaigns(root, ctx) {
   const id = Number(ctx.params[0]);
@@ -171,7 +171,7 @@ async function detail(root, { navigate }, id) {
     clear(side).append(
       h('div', { class: 'card' }, h('h3', null, ico('doc'), 'Message'), h('div', { class: 'phone-screen', style: 'min-height:0;border-radius:16px' }, h('div', { class: 'phone-body', style: 'padding:14px' },
         c.attachment ? h('div', { class: 'bubble', style: 'padding-bottom:8px' }, h('div', { class: 'att' }, `📎 ${c.attachment.filename}`)) : null,
-        h('div', { class: 'bubble' }, c.body, h('span', { class: 'meta' }, '✓✓')))),
+        chatBubble(c.body, '✓✓'))),
         c.variations.length ? h('p', { class: 'muted', style: 'margin-top:8px' }, `+ ${c.variations.length} variation(s)`) : null),
       an ? h('div', { class: 'card' }, h('h3', null, ico('chart'), 'Numbers'),
         h('div', { class: 'col', style: 'gap:8px' },

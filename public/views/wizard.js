@@ -1,4 +1,4 @@
-import { api, ApiError, banner, btn, bytes, clear, confirmDialog, countUp, debounce, dur, fail, field, fmtNum, h, ico, modal, store, toast } from '../js/core.js';
+import { api, ApiError, banner, btn, bytes, chatBubble, clear, confirmDialog, countUp, debounce, dur, fail, field, fmtNum, h, ico, modal, store, toast } from '../js/core.js';
 
 const fresh = () => ({
   step: 1, source: null, file: null, imp: null, mapping: { phone: null, name: null, fields: [] }, country: '', tagsText: '', updateExisting: true,
@@ -333,7 +333,7 @@ export default async function wizard(root, { navigate }) {
       const s = prev.samples[idx % prev.samples.length];
       phoneName.textContent = s.name;
       if (W.attachment) phoneBody.append(h('div', { class: 'bubble', style: 'padding-bottom:8px' }, h('div', { class: 'att' }, `📎 ${W.attachment.filename}`)));
-      phoneBody.append(h('div', { class: 'bubble' }, s.text, h('span', { class: 'meta' }, 'now ✓✓')));
+      phoneBody.append(chatBubble(s.text, 'now ✓✓'));
       navTxt.textContent = `${(idx % prev.samples.length) + 1} of ${prev.samples.length}`;
       if (s.status !== 'pending') phoneBody.append(h('div', { class: 'badge skipped', style: 'align-self:center' }, s.reason === 'opted_out' ? 'This person opted out' : s.reason?.startsWith('missing_field') ? 'Skipped: missing data' : s.reason ?? s.status));
     }

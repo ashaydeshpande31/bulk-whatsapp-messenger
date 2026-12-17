@@ -636,3 +636,13 @@ tbody tr:hover { background: color-mix(in srgb, var(--green) 5%, transparent); }
 .mode-toggle.shake { animation: shakeX .4s; }
 @keyframes shakeX { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 @media (max-width: 780px) { .mode-toggle button { min-width: 62px; padding: 6px 10px; } }
+
+/* ---------------------------------------------------------------- phone preview: fixed size, long messages get "Read more" */
+.phone .phone-screen { height: 540px; min-height: 0; }
+.phone-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.phone-body::-webkit-scrollbar { display: none; }
+.bubble { overflow-wrap: anywhere; }
+.bubble .txt.clamp { max-height: 15.5em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+.bubble .more { display: block; margin-top: 2px; color: #53bdeb; font-weight: 600; font-size: 13px; cursor: pointer; width: max-content; }
+.bubble .more:hover { text-decoration: underline; }
+[data-theme="light"] .bubble .more { color: #027eb5; }

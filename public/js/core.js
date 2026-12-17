@@ -421,3 +421,19 @@ export function download(path) {
   const a = h('a', { href: authedUrl(path), download: '' });
   document.body.append(a); a.click(); a.remove();
 }
+
+/** A WhatsApp-style message bubble. A long message is cut short with "Read more", like on a real phone. */
+export function chatBubble(text, metaText = '✓✓', style = '') {
+  const long = String(text).length > 320 || String(text).split('\n').length > 9;
+  const body = h('div', { class: `txt${long ? ' clamp' : ''}` }, text);
+  const bubble = h('div', { class: 'bubble', style }, body);
+  if (long) {
+    const more = h('span', { class: 'more', role: 'button', tabindex: '0' }, 'Read more');
+    const toggle = () => { const open = body.classList.toggle('clamp') === false; more.textContent = open ? 'Read less' : 'Read more'; };
+    more.addEventListener('click', toggle);
+    more.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    bubble.append(more);
+  }
+  bubble.append(h('span', { class: 'meta' }, metaText));
+  return bubble;
+}
