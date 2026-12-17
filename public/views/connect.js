@@ -31,14 +31,16 @@ export default async function connect(root) {
       wa.error ? h('p', { class: 'error-text' }, wa.error) : null,
       h('div', { class: 'row', style: 'justify-content:center;margin-top:12px' },
         wa.state === 'ready' ? null : btn(wa.state === 'error' ? 'Try again' : 'Connect', { icon: 'link', cls: 'primary', onClick: async () => { try { await api('/whatsapp/connect', { method: 'POST' }); } catch (e) { fail(e); } } }),
-        wa.state === 'ready' && !isMock ? btn('Send a test to my own number', { icon: 'send', cls: '', onClick: async (ev) => {
+        wa.state === 'ready' && !isMock ? h('input', { id: 'test-phone', placeholder: 'Friend\'s number (optional)', style: 'max-width:190px', inputmode: 'tel' }) : null,
+        wa.state === 'ready' && !isMock ? btn('Send a test message', { icon: 'send', cls: '', onClick: async (ev) => {
           const b = ev?.currentTarget; if (b) b.disabled = true;
           const show = (kind, text) => { testMsg = [kind, text]; const o = document.getElementById('test-result'); if (o) clear(o).append(banner(kind, null, text)); };
-          show('info', 'Sending a test message to your own number. This can take up to 30 seconds…');
+          show('info', 'Sending a test message. This can take up to 30 seconds…');
           try {
-            const r = await api('/whatsapp/test', { method: 'POST' });
+            const to = (document.getElementById('test-phone')?.value ?? '').trim();
+            const r = await api('/whatsapp/test', { method: 'POST', body: to ? { phone: to } : {} });
             const took = r.steps.map((x) => `${x.step}: ${x.ok ? 'OK' : 'FAILED'} (${(x.ms / 1000).toFixed(1)}s)`).join(' · ');
-            show(r.ok ? 'good' : 'warn', r.ok ? `Sending works. Open WhatsApp on your phone and look for the test message in "Message yourself". ${took}` : `Test failed. ${took}. ${r.error}`);
+            show(r.ok ? 'good' : 'warn', r.ok ? `WhatsApp accepted the message and confirmed it. ${(document.getElementById('test-phone')?.value ?? '').trim() ? 'Ask that person if it arrived.' : 'Look at the top of your chat list for "You" or "Message yourself".'} ${took}` : `Test failed. ${took}. ${r.error}`);
           } catch (e) { show('warn', `Test could not run: ${e.message ?? e}`); } finally { if (b) b.disabled = false; }
         } }) : null,
         btn('Log out', { icon: 'x', cls: 'danger', onClick: async () => {

@@ -15,6 +15,11 @@ const instance = createApp(config, { logger });
 
 const server = instance.app.listen(config.PORT, config.HOST, async () => {
   logger.info({ host: config.HOST, port: config.PORT, provider: config.PROVIDER, env: config.NODE_ENV }, 'Bulk WhatsApp Messenger API is running');
+  if (config.API_KEY) {
+    // never print the key itself, only enough to spot a wrong or half-pasted one
+    logger.info({ apiKeyLength: config.API_KEY.length }, `Dashboard password (API_KEY) loaded from .env: ${config.API_KEY.length} characters. Type exactly this on the login screen.`);
+    if (config.API_KEY === 'change-me-to-a-long-random-string') logger.warn('API_KEY is still the example value from .env.example. Change it to your own random key, save .env, then restart.');
+  }
   if (!config.API_KEY) logger.warn('API_KEY is not set: the API is open to anyone who can reach this port. Fine on your own computer, not on a server.');
   if (config.PROVIDER === 'webjs') {
     logger.warn('Using unofficial WhatsApp Web automation: this can lead to account restrictions. Use a spare number and only message people who expect it.');

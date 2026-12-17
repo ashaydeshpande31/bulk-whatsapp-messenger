@@ -26,13 +26,35 @@ import { errorMiddleware } from './utils/http.js';
 function apiKeyAuth(config) {
   if (!config.API_KEY) return (_req, _res, next) => next();
   const key = Buffer.from(config.API_KEY);
+  // Too many wrong keys from one address in a short time locks that address out for a while,
+  // so nobody can sit and guess the key when the app is online.
+  const MAX_WRONG = 15;
+  const WINDOW_MS = 15 * 60_000;
+  const wrong = new Map();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [ip, w] of wrong) if (w.until < now) wrong.delete(ip);
+  }, 60_000).unref();
   return (req, res, next) => {
     if (req.path === '/health') return next();
+    const w = wrong.get(req.ip);
+    if (w && w.until > Date.now() && w.count >= MAX_WRONG) {
+      res.set('Retry-After', String(Math.ceil((w.until - Date.now()) / 1000)));
+      return res.status(429).json({ error: { code: 'TOO_MANY_ATTEMPTS', message: 'Too many wrong keys. Wait 15 minutes and try again.' } });
+    }
     const bearer = (req.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
     // ?key= is only accepted on GET so that downloads and the SSE stream work from a browser
     const supplied = req.get('x-api-key') || bearer || (req.method === 'GET' ? String(req.query.key ?? '') : '');
     const given = Buffer.from(supplied);
-    if (given.length === key.length && crypto.timingSafeEqual(given, key)) return next();
+    if (given.length === key.length && crypto.timingSafeEqual(given, key)) {
+      wrong.delete(req.ip);
+      return next();
+    }
+    if (supplied) {
+      // an empty key (the login screen before you type anything) is not a guess
+      const cur = wrong.get(req.ip);
+      wrong.set(req.ip, { count: (cur && cur.until > Date.now() ? cur.count : 0) + 1, until: Date.now() + WINDOW_MS });
+    }
     return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Missing or invalid API key' } });
   };
 }
@@ -68,6 +90,7 @@ export function createApp(config, { logger, providerFactory } = {}) {
 
   const app = express();
   app.disable('x-powered-by');
+  if (config.TRUST_PROXY) app.set('trust proxy', 1); // behind the hosting company's HTTPS proxy
   // upgrade-insecure-requests is switched off so the dashboard also loads over plain http on your home Wi-Fi (e.g. from your phone)
   app.use(
     helmet({

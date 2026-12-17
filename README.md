@@ -111,6 +111,10 @@ Run `npm start` and open http://localhost:4000, enter your API key and click aro
 
 You can only switch while no campaign is running, waiting or paused. The app remembers your choice next time. (The PROVIDER line in .env only decides the very first start.)
 
+### Want to use it from your phone with the laptop off?
+
+See **DEPLOY.md**. It runs the app on a cloud server. Read the safety notes there first.
+
 ### Problems?
 
 - **"Could not find Chrome":** install Google Chrome, or do Step 4 above. Then restart

@@ -30,6 +30,9 @@ const EnvSchema = z.object({
   PROVIDER: z.enum(['webjs', 'cloud', 'mock']).default('webjs'),
   AUTO_CONNECT: flag(true),
   PUPPETEER_EXECUTABLE_PATH: optStr,
+  // Online hosting: trust the hosting company's proxy for the visitor's address, and clear stale browser lock files after a restart
+  TRUST_PROXY: flag(false),
+  CLEAN_BROWSER_LOCKS: flag(false),
   // Hard safety ceiling on messages per day, whatever the settings say. 0 = no ceiling. Default: 30 for webjs.
   MAX_DAILY_MESSAGES: z.coerce.number().int().min(0).optional(),
   MIN_DELAY_SECONDS: z.coerce.number().min(0).default(5),

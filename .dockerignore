@@ -1,0 +1,11 @@
+node_modules
+data
+.env
+*.log
+.git
+.wwebjs_auth
+.wwebjs_cache
+test
+Start Bulk Messenger.bat
+README.md
+DEPLOY.md

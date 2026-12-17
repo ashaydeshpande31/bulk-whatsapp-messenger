@@ -38,7 +38,7 @@ export class ProviderHub extends EventEmitter {
 
   _wire(p) {
     this._handlers = {
-      status: (s) => this.emit('status', { ...s, mode: this.mode }),
+      status: (s) => this.emit('status', s),
       incoming: (m) => this.emit('incoming', m),
       ack: (a) => this.emit('ack', a),
     };
@@ -122,9 +122,6 @@ export class ProviderHub extends EventEmitter {
   }
   logout() {
     return this.active.logout();
-  }
-  reset() {
-    return this.active.reset();
   }
   shutdown() {
     return this.active.shutdown();
