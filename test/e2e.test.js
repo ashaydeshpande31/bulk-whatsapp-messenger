@@ -348,6 +348,17 @@ describe('Bulk WhatsApp Messenger backend, full workflow (mock provider)', () =>
     assert.equal(XLSX.utils.sheet_to_json(wb.Sheets.Failed).length, 2);
   });
 
+  test('cancel all unfinished clears old stuck campaigns', async () => {
+    const a = await t.call('POST', '/api/campaigns', { name: 'Stuck A', body: 'Slow for {name}', audience: { tags: ['club'] }, startNow: true, delayMinSec: 5, delayMaxSec: 5, force: true });
+    const b = await t.call('POST', '/api/campaigns', { name: 'Stuck B', body: 'Slow two for {name}', audience: { tags: ['club'] }, startNow: true, delayMinSec: 5, delayMaxSec: 5, force: true });
+    assert.equal(a.status, 201); assert.equal(b.status, 201);
+    const r = await t.call('POST', '/api/campaigns/cancel-unfinished');
+    assert.equal(r.status, 200);
+    assert.ok(r.data.cancelled >= 2);
+    for (const id of [a.data.id, b.data.id]) assert.equal((await t.call('GET', `/api/campaigns/${id}`)).data.status, 'cancelled');
+    assert.equal((await t.call('POST', '/api/campaigns/cancel-unfinished')).data.cancelled, 0);
+  });
+
   test('pause, resume and cancel', async () => {
     const c = await t.call('POST', '/api/campaigns', {
       name: 'Slow one', body: 'Slow message for {name}', audience: { tags: ['club'] }, startNow: true, delayMinSec: 0.4, delayMaxSec: 0.4,
@@ -782,6 +793,20 @@ describe('Switching between demo and real mode in the app', () => {
     await t.call('POST', `/api/campaigns/${sched.data.id}/cancel`);
     assert.equal((await t.call('POST', '/api/mode', { mode: 'demo' })).data.mode, 'demo');
     assert.equal((await t.call('GET', '/api/status')).data.whatsapp.provider, 'mock');
+    await t.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('Guessing the key is blocked', () => {
+  test('too many wrong keys lock the address out, the right key still works before that', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwm-lock-'));
+    const t = await boot(dir);
+    assert.equal((await t.call('GET', '/api/status')).status, 200);
+    for (let i = 0; i < 15; i++) assert.equal((await t.call('GET', '/api/status', undefined, { 'x-api-key': `wrong-key-number-${i}-xxxx` })).status, 401);
+    const locked = await t.call('GET', '/api/status');
+    assert.equal(locked.status, 429);
+    assert.equal(locked.data.error.code, 'TOO_MANY_ATTEMPTS');
     await t.stop();
     fs.rmSync(dir, { recursive: true, force: true });
   });

@@ -133,6 +133,7 @@ export class Engine {
       c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(next.id);
     }
     this.currentCampaignId = c.id;
+    for (const o of db.prepare("SELECT id FROM campaigns WHERE status='running' AND id>? AND COALESCE(status_reason,'')!='queued_behind'").all(c.id)) campaigns.setReason(o.id, 'queued_behind');
     const s = settings.get();
 
     if (provider.getStatus().state !== 'ready') {

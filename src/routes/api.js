@@ -69,11 +69,6 @@ export function createApiRouter(ctx) {
     await provider.logout();
     res.json(provider.getStatus());
   });
-  // "New QR code": forgets the saved login and starts over, for when the connection is stuck or logout did not finish
-  r.post('/whatsapp/reset', async (_req, res) => {
-    await provider.reset();
-    res.json(provider.getStatus());
-  });
 
   /* ---------- phone contacts (save numbers on the phone, and remove them again) ---------- */
   const scope = z.object({ campaignId: z.number().int().positive().optional() });
@@ -151,6 +146,11 @@ export function createApiRouter(ctx) {
   r.post('/campaigns/:id/start', (req, res) => res.json(campaigns.start(idParam(req.params.id))));
   r.post('/campaigns/:id/pause', (req, res) => res.json(campaigns.pause(idParam(req.params.id))));
   r.post('/campaigns/:id/resume', (req, res) => res.json(campaigns.resume(idParam(req.params.id))));
+  r.post('/campaigns/cancel-unfinished', (_req, res) => {
+    const rows = db.prepare("SELECT id FROM campaigns WHERE status IN ('queued','running','scheduled','paused') ORDER BY id").all();
+    for (const { id } of rows) campaigns.cancel(id);
+    res.json({ cancelled: rows.length });
+  });
   r.post('/campaigns/:id/cancel', (req, res) => res.json(campaigns.cancel(idParam(req.params.id))));
   r.post('/campaigns/:id/retry', (req, res) => {
     const body = parse(z.object({ includePermanent: z.boolean().optional(), includeInterrupted: z.boolean().optional() }), req.body);

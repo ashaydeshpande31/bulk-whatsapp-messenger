@@ -258,6 +258,7 @@ const REASONS = {
   too_many_consecutive_failures: 'Paused automatically after repeated failures',
   scheduled_start: 'Started by schedule',
   batch_break: 'Resting between batches',
+  queued_behind: 'Waiting for an older campaign to finish (cancel it to start this one)',
 };
 export function reasonText(r) {
   if (!r) return '';

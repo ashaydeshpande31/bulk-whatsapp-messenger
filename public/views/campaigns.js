@@ -9,7 +9,10 @@ export default async function campaigns(root, ctx) {
 async function list(root, { navigate }) {
   const q = { status: '', search: '', page: 1 };
   const body = h('div');
-  root.append(h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'Campaigns'), h('p', null, 'Every message you have sent or planned.')), btn('New campaign', { icon: 'rocket', cls: 'primary', onClick: () => navigate('new') })), body);
+  root.append(h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'Campaigns'), h('p', null, 'Every message you have sent or planned.')), h('div', { class: 'row' }, btn('Cancel all unfinished', { icon: 'x', cls: 'danger', onClick: async () => {
+    if (!(await confirmDialog('Cancel all unfinished campaigns?', 'Every campaign that is running, waiting, scheduled or paused will be cancelled. Messages already sent stay sent. Use this to clear old stuck campaigns.', 'Cancel them', true))) return;
+    try { const r = await api('/campaigns/cancel-unfinished', { method: 'POST' }); toast(r.cancelled ? `Cancelled ${r.cancelled} campaign(s)` : 'Nothing to cancel', r.cancelled ? 'good' : 'info'); draw(); } catch (e) { fail(e); }
+  } }), btn('New campaign', { icon: 'rocket', cls: 'primary', onClick: () => navigate('new') }))), body);
   let alive = true;
   const STATUSES = ['', 'running', 'paused', 'scheduled', 'queued', 'draft', 'completed', 'cancelled'];
 
@@ -103,6 +106,7 @@ async function detail(root, { navigate }, id) {
           h('p', null, `#${c.id} · created ${fmtDate(c.createdAt)}${c.scheduledAt && c.status === 'scheduled' ? ` · starts ${fmtDate(c.scheduledAt)}` : ''}`)),
         h('div', { class: 'ctrl' }, ...controls())),
       c.status === 'paused' && reason ? banner('warn', 'Paused', `${reason}.${c.statusReason === 'whatsapp_not_connected' ? ' Connect WhatsApp, then press Resume.' : ''}`) : null,
+      c.status === 'running' && reason && c.statusReason !== 'scheduled_start' ? banner('info', 'Waiting', `${reason}.${c.statusReason === 'whatsapp_not_connected' ? ' Open the Connection page and connect WhatsApp.' : ''}`) : null,
       c.status === 'cancelled' && reason ? banner('bad', null, reason) : null);
   }
 
