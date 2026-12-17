@@ -43,7 +43,7 @@ export default async function connect(root) {
             show(r.ok ? 'good' : 'warn', r.ok ? `WhatsApp accepted the message and confirmed it. ${(document.getElementById('test-phone')?.value ?? '').trim() ? 'Ask that person if it arrived.' : 'Look at the top of your chat list for "You" or "Message yourself".'} ${took}` : `Test failed. ${took}. ${r.error}`);
           } catch (e) { show('warn', `Test could not run: ${e.message ?? e}`); } finally { if (b) b.disabled = false; }
         } }) : null,
-        btn('Log out', { icon: 'x', cls: 'danger', onClick: async () => {
+        isMock ? null : btn('Log out', { icon: 'x', cls: 'danger', onClick: async () => {
           if (!(await confirmDialog('Log out of WhatsApp?', 'This unlinks the number from this app. You will need to scan the QR code again.', 'Log out', true))) return;
           try { await api('/whatsapp/logout', { method: 'POST' }); toast('Logged out', 'warn'); } catch (e) { fail(e); }
         } })),

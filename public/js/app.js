@@ -2,7 +2,7 @@ import { isPrivate, setPrivate, startAutoLock } from './privacy.js';
 import { $, $$, api, clear, connectEvents, fail, h, ico, onAuthRequired, onEvent, skeleton, store, stopEvents, toast } from './core.js';
 
 const ROUTES = [
-  { path: '', group: 'Operate', title: 'Mission Control', icon: 'dash', label: 'Dashboard', load: () => import('../views/dashboard.js') },
+  { path: '', group: 'Operate', title: 'Overview', icon: 'dash', label: 'Dashboard', load: () => import('../views/dashboard.js') },
   { path: 'new', group: 'Operate', title: 'New campaign', icon: 'rocket', label: 'New campaign', load: () => import('../views/wizard.js') },
   { path: 'campaigns', group: 'Operate', title: 'Campaigns', icon: 'list', label: 'Campaigns', load: () => import('../views/campaigns.js') },
   { path: 'contacts', group: 'Audience', title: 'Contacts', icon: 'users', label: 'Contacts', load: () => import('../views/contacts.js') },

@@ -268,8 +268,7 @@ export default async function dashboard(root, { navigate }) {
 
     frag.push(h('div', { class: 'page-head' },
       h('div', null,
-        h('div', { class: 'eyebrow' }, 'Bulk Messenger'),
-        h('h1', null, 'Mission Control'),
+        h('h1', null, 'Overview'),
         h('p', null, ready ? 'Everything is connected. Ready when you are.' : 'Connect WhatsApp to start sending.')),
       h('div', { class: 'row wrap' },
         btn('New campaign', { icon: 'rocket', cls: 'primary lg', onClick: () => navigate('new') }))));

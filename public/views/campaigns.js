@@ -9,7 +9,7 @@ export default async function campaigns(root, ctx) {
 async function list(root, { navigate }) {
   const q = { status: '', search: '', page: 1 };
   const body = h('div');
-  root.append(h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'Campaigns'), h('p', null, 'Every message you have sent or planned.')), h('div', { class: 'row' }, btn('Cancel all unfinished', { icon: 'x', cls: 'danger', onClick: async () => {
+  root.append(h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'Campaigns'), h('p', null, 'Every message you have sent or planned.')), h('div', { class: 'row' }, btn('Cancel unfinished', { icon: 'x', cls: '', onClick: async () => {
     if (!(await confirmDialog('Cancel all unfinished campaigns?', 'Every campaign that is running, waiting, scheduled or paused will be cancelled. Messages already sent stay sent. Use this to clear old stuck campaigns.', 'Cancel them', true))) return;
     try { const r = await api('/campaigns/cancel-unfinished', { method: 'POST' }); toast(r.cancelled ? `Cancelled ${r.cancelled} campaign(s)` : 'Nothing to cancel', r.cancelled ? 'good' : 'info'); draw(); } catch (e) { fail(e); }
   } }), btn('New campaign', { icon: 'rocket', cls: 'primary', onClick: () => navigate('new') }))), body);

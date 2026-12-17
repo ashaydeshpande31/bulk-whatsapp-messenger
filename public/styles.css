@@ -556,3 +556,30 @@ body {
 }
 
 @media (max-width: 780px) { .chart-head h3 small { display: none; } .chart-tools .seg-ctl { flex: 1; } .chart-tools .seg-ctl button { flex: 1; } }
+
+
+/* ---------------------------------------------------------------- showcase polish */
+::selection { background: color-mix(in srgb, var(--green) 35%, transparent); color: #fff; }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 18%, transparent); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
+:focus-visible { outline: 2px solid color-mix(in srgb, var(--green) 70%, #fff); outline-offset: 2px; border-radius: 10px; }
+
+/* each page builds in, one block after another */
+@keyframes riseIn { from { opacity: 0; transform: translateY(14px); } }
+.view > * { animation: riseIn .6s var(--ease) both; }
+.view > *:nth-child(2) { animation-delay: .06s; }
+.view > *:nth-child(3) { animation-delay: .12s; }
+.view > *:nth-child(4) { animation-delay: .18s; }
+.view > *:nth-child(5) { animation-delay: .24s; }
+.view > *:nth-child(n+6) { animation-delay: .3s; }
+
+.tab { text-transform: capitalize; }
+.btn { transition: transform .18s var(--ease), box-shadow .25s var(--ease), border-color .2s, background .2s; }
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(0) scale(.98); }
+tbody tr { transition: background .18s; }
+tbody tr:hover { background: color-mix(in srgb, var(--green) 5%, transparent); }
+.card, .kpi { transition: border-color .25s var(--ease), transform .25s var(--ease), box-shadow .25s var(--ease); }
+.kpi:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--green) 35%, var(--line)); }
+@media (prefers-reduced-motion: reduce) { .view > * { animation: none; } .btn:hover, .kpi:hover { transform: none; } }
