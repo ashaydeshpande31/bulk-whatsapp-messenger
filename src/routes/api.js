@@ -3,6 +3,7 @@ import express from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 import { sseHandler } from '../services/events.js';
+import { withTimeout } from '../services/engine.js';
 import { HttpError, badRequest, idParam, parse } from '../utils/http.js';
 
 const slug = (s) => String(s).replace(/[^\w\-]+/g, '_').slice(0, 60) || 'campaign';
@@ -64,6 +65,26 @@ export function createApiRouter(ctx) {
   r.post('/whatsapp/connect', async (_req, res) => {
     await provider.connect();
     res.json(provider.getStatus());
+  });
+  // One real message to your own number: proves the whole path (link, number check, send) works before a campaign.
+  let lastTest = 0;
+  r.post('/whatsapp/test', async (_req, res) => {
+    const st = provider.getStatus();
+    if (st.state !== 'ready') throw new HttpError(409, 'NOT_CONNECTED', 'WhatsApp is not connected yet. Scan the QR code first.');
+    const me = st.info?.wid;
+    if (provider.name === 'mock') return res.json({ ok: true, demo: true, steps: [{ step: 'Demo mode', ok: true, ms: 0 }] });
+    if (!me) throw new HttpError(409, 'NO_OWN_NUMBER', 'Could not read your own number from WhatsApp. Press Connect again.');
+    if (Date.now() - lastTest < 20000) throw new HttpError(429, 'WAIT', 'Wait a few seconds before testing again.');
+    lastTest = Date.now();
+    const steps = [];
+    const run = async (step, fn) => { const t0 = Date.now(); try { const v = await fn(); steps.push({ step, ok: true, ms: Date.now() - t0 }); return v; } catch (e) { steps.push({ step, ok: false, ms: Date.now() - t0, error: String(e.message ?? e) }); throw e; } };
+    try {
+      await run('Checking your number', () => withTimeout(provider.isRegistered(me), 60000, 'Checking the number'));
+      await run('Sending a test message', () => withTimeout(provider.send(me, { text: 'Bulk Messenger test: sending works. You can ignore this message.', typing: false }), 120000, 'Sending the message'));
+      res.json({ ok: true, steps });
+    } catch (e) {
+      res.json({ ok: false, steps, error: String(e.message ?? e) });
+    }
   });
   r.post('/whatsapp/logout', async (_req, res) => {
     await provider.logout();

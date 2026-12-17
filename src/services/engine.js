@@ -7,6 +7,13 @@ const IDLE_MS = 1000;
 const POLL_BLOCKED_MS = 15000;
 
 /** Decide what a provider error means: retry, give up, or stop the whole campaign. */
+/** A step that hangs must never freeze the campaign: give up after a while and let the normal retry rules take over. */
+export function withTimeout(promise, ms, what) {
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} timed out after ${Math.round(ms / 1000)} seconds`)), ms); });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+
 export function classifyError(err) {
   const message = String(err?.message ?? err ?? 'Unknown error');
   if (err?.permanent) {
@@ -215,7 +222,7 @@ export class Engine {
     this.lastOutcome = 'failed';
 
     try {
-      if (!(await provider.isRegistered(m.phone))) {
+      if (!(await withTimeout(provider.isRegistered(m.phone), 60000, 'Checking the number'))) {
         this._finish(m, 'failed', 'not_on_whatsapp', 'This number is not registered on WhatsApp.');
         // Many unregistered numbers in a row looks like spam to WhatsApp and usually means a bad list: stop and let the person check it.
         this.unregisteredInRow = (this.unregisteredInRow ?? 0) + 1;
@@ -235,10 +242,10 @@ export class Engine {
         template = { name: ct.name, language: ct.language, params: (ct.params ?? []).map((p) => renderMessage(p, ctx, m.phone).text) };
       }
       if (s.saveContacts && contact && !contact.saved_on_phone) {
-        const saved = await provider.saveContact(m.phone, m.name);
+        const saved = await withTimeout(provider.saveContact(m.phone, m.name), 90000, 'Saving the contact');
         if (saved === 'saved') db.prepare('UPDATE contacts SET saved_on_phone=1 WHERE id=?').run(contact.id);
       }
-      const res = await provider.send(m.phone, { text: m.text, attachment, template, typing: s.typingSimulation });
+      const res = await withTimeout(provider.send(m.phone, { text: m.text, attachment, template, typing: s.typingSimulation }), 120000, 'Sending the message');
       this.consecutiveFailures = 0;
       this.lastOutcome = 'sent';
       return this._finish(m, 'sent', null, null, res?.id ?? null);

@@ -16,6 +16,7 @@ export default async function connect(root) {
 
   async function draw(wa) {
     if (!alive) return;
+    const st = store.status ?? (await api('/status'));
     const [sym, title, sub] = TEXT[wa.state] ?? TEXT.disconnected;
     const isMock = wa.provider === 'mock';
     const left = h('div', { class: 'card', style: 'text-align:center' },
@@ -28,25 +29,20 @@ export default async function connect(root) {
       wa.info?.pushname ? h('p', null, 'Linked account: ', h('b', null, wa.info.pushname)) : null,
       wa.error ? h('p', { class: 'error-text' }, wa.error) : null,
       h('div', { class: 'row', style: 'justify-content:center;margin-top:12px' },
-        wa.state === 'disconnected' || wa.state === 'error'
-          ? btn(wa.state === 'error' ? 'Try again' : 'Connect', { icon: 'link', cls: 'primary', onClick: async () => { try { await api('/whatsapp/connect', { method: 'POST' }); } catch (e) { fail(e); } } })
-          : null,
-        // when linking is stuck (no QR code, endless "Starting up") this wipes the saved login and starts clean
-        wa.provider === 'webjs' && wa.state !== 'ready'
-          ? btn('New QR code', { icon: 'link', title: 'Forget the saved WhatsApp login and show a fresh QR code', onClick: async () => {
-              if (!(await confirmDialog('Get a new QR code?', 'This forgets the saved WhatsApp login on this computer and starts again. You will scan a fresh QR code.', 'Get new QR code', false))) return;
-              try { await api('/whatsapp/reset', { method: 'POST' }); toast('Starting fresh. The QR code appears in a few seconds.', 'info'); } catch (e) { fail(e); }
-            } })
-          : null,
-        wa.state === 'ready'
-          ? btn('Log out', { icon: 'x', cls: 'danger', onClick: async () => {
-              if (!(await confirmDialog('Log out of WhatsApp?', 'This unlinks the number from this app. A new QR code will appear so you can link again (or another number).', 'Log out', true))) return;
-              try {
-                await api('/whatsapp/logout', { method: 'POST' });
-                toast(wa.provider === 'webjs' ? 'Logged out. A new QR code will appear in a few seconds.' : 'Logged out', 'warn');
-              } catch (e) { fail(e); }
-            } })
-          : null));
+        wa.state === 'ready' ? null : btn(wa.state === 'error' ? 'Try again' : 'Connect', { icon: 'link', cls: 'primary', onClick: async () => { try { await api('/whatsapp/connect', { method: 'POST' }); } catch (e) { fail(e); } } }),
+        wa.state === 'ready' && !isMock ? btn('Send a test to my own number', { icon: 'send', cls: '', onClick: async (ev) => {
+          const b = ev?.currentTarget; if (b) b.disabled = true;
+          toast('Sending a test message to your own number…', 'info');
+          try {
+            const r = await api('/whatsapp/test', { method: 'POST' });
+            const took = r.steps.map((x) => `${x.step}: ${x.ok ? 'OK' : 'failed'} (${(x.ms / 1000).toFixed(1)}s)`).join(' · ');
+            toast(r.ok ? `Sending works. Check your WhatsApp. ${took}` : `Test failed. ${took}. ${r.error}`, r.ok ? 'good' : 'bad');
+          } catch (e) { fail(e); } finally { if (b) b.disabled = false; }
+        } }) : null,
+        btn('Log out', { icon: 'x', cls: 'danger', onClick: async () => {
+          if (!(await confirmDialog('Log out of WhatsApp?', 'This unlinks the number from this app. You will need to scan the QR code again.', 'Log out', true))) return;
+          try { await api('/whatsapp/logout', { method: 'POST' }); toast('Logged out', 'warn'); } catch (e) { fail(e); }
+        } })));
 
     const how = h('div', { class: 'card' },
       h('h3', null, 'How to link your phone'),
@@ -65,6 +61,7 @@ export default async function connect(root) {
     const parts = [modeCard(wa), h('div', { class: 'sp' }), h('div', { class: 'grid g2' }, left, how)];
     if (isMock) parts.push(h('div', { class: 'sp' }), simulator());
     clear(box).append(...parts);
+    void st;
   }
 
   /** Switch between Demo (nothing is sent) and Real (your WhatsApp) right here, no .env editing. */
@@ -112,6 +109,5 @@ export default async function connect(root) {
 
   try { await draw((await api('/whatsapp/status'))); } catch (e) { fail(e); }
   const off = onEvent('whatsapp', draw);
-  const offSnapshot = onEvent('snapshot', (s) => { if (s?.whatsapp) draw(s.whatsapp); });
-  return () => { alive = false; off(); offSnapshot(); };
+  return () => { alive = false; off(); };
 }

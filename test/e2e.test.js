@@ -812,6 +812,22 @@ describe('Guessing the key is blocked', () => {
   });
 });
 
+describe('A hanging step cannot freeze sending', () => {
+  test('withTimeout gives up, and the test-send route answers in demo mode', async () => {
+    const { withTimeout, classifyError } = await import('../src/services/engine.js');
+    await assert.rejects(withTimeout(new Promise(() => {}), 50, 'Sending the message'), /timed out after/);
+    assert.equal(await withTimeout(Promise.resolve(7), 1000, 'x'), 7);
+    assert.equal(classifyError(new Error('Sending the message timed out after 120 seconds')).transient, true);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwm-test-'));
+    const t = await boot(dir);
+    const r = await t.call('POST', '/api/whatsapp/test');
+    assert.equal(r.status, 200);
+    assert.equal(r.data.ok, true);
+    await t.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
 describe('Finding the browser', () => {
   test('returns nothing when no browser is installed in the usual places', () => {
     assert.equal(findBrowser({ PROGRAMFILES: 'Z:\\nope', 'PROGRAMFILES(X86)': 'Z:\\nope', LOCALAPPDATA: 'Z:\\nope' }, 'win32'), undefined);
