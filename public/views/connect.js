@@ -13,6 +13,7 @@ export default async function connect(root) {
   const box = h('div');
   root.append(box);
   let alive = true;
+  let testMsg = null; // the last test result stays on screen even when the page redraws
 
   async function draw(wa) {
     if (!alive) return;
@@ -32,17 +33,19 @@ export default async function connect(root) {
         wa.state === 'ready' ? null : btn(wa.state === 'error' ? 'Try again' : 'Connect', { icon: 'link', cls: 'primary', onClick: async () => { try { await api('/whatsapp/connect', { method: 'POST' }); } catch (e) { fail(e); } } }),
         wa.state === 'ready' && !isMock ? btn('Send a test to my own number', { icon: 'send', cls: '', onClick: async (ev) => {
           const b = ev?.currentTarget; if (b) b.disabled = true;
-          toast('Sending a test message to your own number…', 'info');
+          const show = (kind, text) => { testMsg = [kind, text]; const o = document.getElementById('test-result'); if (o) clear(o).append(banner(kind, null, text)); };
+          show('info', 'Sending a test message to your own number. This can take up to 30 seconds…');
           try {
             const r = await api('/whatsapp/test', { method: 'POST' });
-            const took = r.steps.map((x) => `${x.step}: ${x.ok ? 'OK' : 'failed'} (${(x.ms / 1000).toFixed(1)}s)`).join(' · ');
-            toast(r.ok ? `Sending works. Check your WhatsApp. ${took}` : `Test failed. ${took}. ${r.error}`, r.ok ? 'good' : 'bad');
-          } catch (e) { fail(e); } finally { if (b) b.disabled = false; }
+            const took = r.steps.map((x) => `${x.step}: ${x.ok ? 'OK' : 'FAILED'} (${(x.ms / 1000).toFixed(1)}s)`).join(' · ');
+            show(r.ok ? 'good' : 'warn', r.ok ? `Sending works. Open WhatsApp on your phone and look for the test message in "Message yourself". ${took}` : `Test failed. ${took}. ${r.error}`);
+          } catch (e) { show('warn', `Test could not run: ${e.message ?? e}`); } finally { if (b) b.disabled = false; }
         } }) : null,
         btn('Log out', { icon: 'x', cls: 'danger', onClick: async () => {
           if (!(await confirmDialog('Log out of WhatsApp?', 'This unlinks the number from this app. You will need to scan the QR code again.', 'Log out', true))) return;
           try { await api('/whatsapp/logout', { method: 'POST' }); toast('Logged out', 'warn'); } catch (e) { fail(e); }
-        } })));
+        } })),
+      h('div', { id: 'test-result', style: 'margin-top:12px' }, testMsg ? banner(testMsg[0], null, testMsg[1]) : null));
 
     const how = h('div', { class: 'card' },
       h('h3', null, 'How to link your phone'),
