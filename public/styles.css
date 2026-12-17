@@ -646,3 +646,16 @@ tbody tr:hover { background: color-mix(in srgb, var(--green) 5%, transparent); }
 .bubble .more { display: block; margin-top: 2px; color: #53bdeb; font-weight: 600; font-size: 13px; cursor: pointer; width: max-content; }
 .bubble .more:hover { text-decoration: underline; }
 [data-theme="light"] .bubble .more { color: #027eb5; }
+
+.floor3d { display: none !important; }
+.fx-wave { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; height: 56vh; z-index: 0; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 45%, transparent 100%); mask-image: linear-gradient(to top, #000 0%, #000 45%, transparent 100%); }
+[data-theme="light"] .fx-wave { opacity: .55; }
+@media (max-width: 780px) { .fx-wave { height: 38vh; } }
+/* behind the dashboard the mesh stays calm so the numbers stay easy to read */
+body:has(#app:not(.hidden)) .fx-wave { opacity: .38; }
+body:has(#app:not(.hidden)) .fx-net { opacity: .6; }
+
+/* the globe covers the whole screen, no fade mask */
+.fx-wave { top: 0; height: 100% !important; -webkit-mask-image: none !important; mask-image: none !important; opacity: 1; }
+body:has(#app:not(.hidden)) .fx-wave { opacity: .5; }
