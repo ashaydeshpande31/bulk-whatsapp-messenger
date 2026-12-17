@@ -1,5 +1,5 @@
 import { isPrivate, setPrivate, startAutoLock } from './privacy.js';
-import { $, $$, api, clear, connectEvents, fail, h, ico, onAuthRequired, onEvent, skeleton, store, stopEvents, toast } from './core.js';
+import { $, $$, api, clear, confirmDialog, connectEvents, fail, h, ico, onAuthRequired, onEvent, skeleton, store, stopEvents, toast } from './core.js';
 
 const ROUTES = [
   { path: '', group: 'Operate', title: 'Overview', icon: 'dash', label: 'Dashboard', load: () => import('../views/dashboard.js') },
@@ -36,7 +36,41 @@ function connPill(s) {
   const dot = $('#nav-dot');
   if (dot) dot.className = `nav-dot ${demo ? 'demo' : state}`;
   store.wa = s;
+  paintMode(s?.mode ?? (demo ? 'demo' : 'real'));
 }
+
+/* The Demo / Real switch in the top bar. */
+function paintMode(mode) {
+  const box = $('#mode-switch');
+  if (!box) return;
+  box.dataset.mode = mode;
+  box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  const why = store.status?.mode?.blocker;
+  box.classList.toggle('locked', Boolean(why));
+  box.title = why ? `Can't switch now: ${why}` : mode === 'real' ? 'Real mode: messages are really sent' : 'Demo mode: nothing is sent';
+}
+
+let switching = false;
+async function switchMode(next) {
+  const box = $('#mode-switch');
+  if (switching || !box || box.dataset.mode === next) return;
+  try { store.status = await api('/status'); } catch { /* keep the old one */ }
+  const why = store.status?.mode?.blocker;
+  if (why) {
+    box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+    return toast(`Can't switch while a campaign is active. ${why}`, 'warn');
+  }
+  if (next === 'real' && !(await confirmDialog('Switch to REAL mode?', 'Messages will really be sent through your own WhatsApp (QR code). Use a spare number, send only to people who agreed to hear from you, and keep the safe limits on. Nothing from demo mode is sent again.', 'Yes, use real WhatsApp', true))) return;
+  switching = true; box.classList.add('busy');
+  try {
+    await api('/mode', { method: 'POST', body: { mode: next, confirm: true } });
+    store.status = await api('/status');
+    connPill(store.status.whatsapp);
+    toast(next === 'real' ? 'Real mode. Open Connection and scan the QR code.' : 'Demo mode. Nothing will be sent.', next === 'real' ? 'warn' : 'info');
+    if (next === 'real' && !location.hash.includes('connect')) location.hash = '#/connect'; else route();
+  } catch (e) { fail(e); } finally { switching = false; box.classList.remove('busy'); }
+}
+$('#mode-switch')?.addEventListener('click', (e) => { const b = e.target.closest('button[data-mode]'); if (b) switchMode(b.dataset.mode); });
 
 async function route() {
   const token = ++navToken;

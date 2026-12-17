@@ -620,3 +620,19 @@ tbody tr:hover { background: color-mix(in srgb, var(--green) 5%, transparent); }
 .floor3d { background-image: linear-gradient(rgba(46, 227, 139, .45) 1.5px, transparent 1.5px), linear-gradient(90deg, rgba(59, 130, 246, .40) 1.5px, transparent 1.5px); height: 70vh; }
 .floor3d { bottom: 0; height: 120vh; transform: perspective(640px) rotateX(72deg); transform-origin: 50% 100%; background-size: 90px 90px; animation-name: floorMove2; -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 70%); mask-image: linear-gradient(to top, #000 0%, transparent 70%); }
 @keyframes floorMove2 { to { background-position: 0 90px; } }
+
+/* ---------------------------------------------------------------- Demo / Real switch in the top bar */
+.mode-toggle { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 999px; border: 1px solid var(--line2); background: color-mix(in srgb, var(--card) 80%, #000); isolation: isolate; }
+.mode-toggle button { position: relative; z-index: 1; display: flex; align-items: center; gap: 7px; justify-content: center; min-width: 82px; padding: 7px 14px; border: 0; background: none; color: var(--dim); font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .01em; cursor: pointer; border-radius: 999px; transition: color .25s; }
+.mode-toggle button .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .55; transition: .3s; }
+.mode-toggle .thumb { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 999px; transition: transform .45s cubic-bezier(.34, 1.56, .64, 1), background .3s, box-shadow .3s; background: linear-gradient(135deg, #fbbf24, #f59e0b); box-shadow: 0 4px 18px rgba(245, 158, 11, .45); }
+.mode-toggle[data-mode="real"] .thumb { transform: translateX(100%); background: linear-gradient(135deg, #34f0a0, #22c55e); box-shadow: 0 4px 22px rgba(46, 227, 139, .55); }
+.mode-toggle[data-mode="demo"] button[data-mode="demo"], .mode-toggle[data-mode="real"] button[data-mode="real"] { color: #04121f; }
+.mode-toggle[data-mode="demo"] button[data-mode="demo"] .dot, .mode-toggle[data-mode="real"] button[data-mode="real"] .dot { opacity: 1; box-shadow: 0 0 0 3px rgba(4, 18, 31, .15); }
+.mode-toggle[data-mode="real"] button[data-mode="real"] .dot { animation: pulse 2s infinite; }
+.mode-toggle button:not([aria-pressed="true"]):hover { color: var(--text); }
+.mode-toggle.locked { opacity: .75; }
+.mode-toggle.busy { pointer-events: none; opacity: .7; }
+.mode-toggle.shake { animation: shakeX .4s; }
+@keyframes shakeX { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+@media (max-width: 780px) { .mode-toggle button { min-width: 62px; padding: 6px 10px; } }
