@@ -67,6 +67,10 @@ export class BaseProvider extends EventEmitter {
     return false;
   }
   async logout() {}
+  /** Forget any saved login and start fresh (a new QR code for WhatsApp Web). Providers without a login just log out. */
+  async reset() {
+    return this.logout();
+  }
   async shutdown() {}
 }
 
