@@ -10,14 +10,14 @@
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="glow" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="3.5" result="b"/><feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 .5 0" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs></svg>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo-mark" viewBox="0 0 48 48"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34f0a0"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs><rect width="48" height="48" rx="13" fill="url(#lg1)"/><path d="M10.5 23.5 36.5 11.5a1 1 0 0 1 1.4 1.1L33.6 35a1 1 0 0 1-1.6.6l-6.2-4.9-3.5 4.3a.8.8 0 0 1-1.4-.5v-6.4l11.4-10.8-14 8.7-5.1-1.9a1 1 0 0 1-.2-1.7Z" fill="#04121f"/><path d="M12 38.5c3.2 1.5 6.8 2 10.500 1.200" fill="none" stroke="#04121f" stroke-opacity=".55" stroke-width="2.200" stroke-linecap="round"/></symbol><defs><filter id="glow" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="3.5" result="b"/><feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 .5 0" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs></svg>
   <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="floor3d" aria-hidden="true"></div>
+  <canvas id="fx-net" class="fx-net" aria-hidden="true"></canvas>
 
   <div id="gate" class="gate hidden" role="dialog" aria-modal="true" aria-labelledby="gate-title">
     <form id="gate-form" class="glass gate-card">
-      <div class="logo-big">
-        <svg viewBox="0 0 24 24"><path d="M20.5 3.5A11.9 11.9 0 0 0 12 0 12 12 0 0 0 1.6 17.9L0 24l6.3-1.6A12 12 0 0 0 24 12a11.9 11.9 0 0 0-3.5-8.5Z" fill="currentColor"/><path d="M17.4 14.4c-.3-.2-1.8-.9-2.1-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7 0a8.4 8.4 0 0 1-2.5-1.5 9.200 9.200 0 0 1-1.7-2.200c-.2-.3 0-.5.100-.6l.5-.5.3-.5a.6.6 0 0 0 0-.5c-.1-.2-.7-1.700-1-2.300s-.5-.5-.7-.5h-.6a1.200 1.200 0 0 0-.9.4 3.700 3.700 0 0 0-1.100 2.700 6.400 6.400 0 0 0 1.300 3.400 14.700 14.700 0 0 0 5.600 4.900c2 .8 2.700.9 3.700.7a3.100 3.100 0 0 0 2-1.400 2.500 2.500 0 0 0 .2-1.400c-.1-.1-.3-.2-.6-.3Z" fill="#fff"/></svg>
-      </div>
+      <div class="logo-scene"><div class="logo-big"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#logo-mark"/></svg></div></div>
       <h1 id="gate-title">Welcome back</h1>
       <p class="muted">This server is protected. Enter the <code>API_KEY</code> from your <code>.env</code> file.</p>
       <label class="field"><span>API key</span><input id="gate-key" type="password" autocomplete="current-password" placeholder="paste your API key (only the first time)" /></label>
@@ -30,9 +30,7 @@
   <div id="app" class="app hidden">
     <aside class="side" id="side">
       <a class="brand" href="#/">
-        <span class="brand-mark">
-          <svg viewBox="0 0 24 24"><path d="M20.5 3.5A11.9 11.9 0 0 0 12 0 12 12 0 0 0 1.6 17.9L0 24l6.3-1.6A12 12 0 0 0 24 12a11.9 11.9 0 0 0-3.5-8.5Z" fill="currentColor"/></svg>
-        </span>
+        <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#logo-mark"/></svg></span>
         <span class="brand-text"><b>Mission Control</b><small>Bulk Messenger</small></span>
       </a>
       <nav id="nav" aria-label="Main"></nav>
@@ -60,6 +58,7 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <div id="modal-root"></div>
 
+  <script type="module" src="/js/fx.js"></script>
   <script type="module" src="/js/app.js"></script>
 </body>
 </html>

@@ -583,3 +583,40 @@ tbody tr:hover { background: color-mix(in srgb, var(--green) 5%, transparent); }
 .card, .kpi { transition: border-color .25s var(--ease), transform .25s var(--ease), box-shadow .25s var(--ease); }
 .kpi:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--green) 35%, var(--line)); }
 @media (prefers-reduced-motion: reduce) { .view > * { animation: none; } .btn:hover, .kpi:hover { transform: none; } }
+
+/* ---------------------------------------------------------------- 3D, logo and background effects */
+.fx-net { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: .9; }
+
+/* a faint perspective grid floor that slowly moves toward you */
+.floor3d { position: fixed; left: -60%; right: -60%; bottom: -10vh; height: 62vh; z-index: 0; pointer-events: none; transform: perspective(520px) rotateX(64deg); transform-origin: 50% 100%;
+  background-image: linear-gradient(rgba(46, 227, 139, .20) 1px, transparent 1px), linear-gradient(90deg, rgba(59, 130, 246, .18) 1px, transparent 1px); background-size: 64px 64px;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 82%); mask-image: linear-gradient(to top, #000 0%, transparent 82%); animation: floorMove 7s linear infinite; }
+@keyframes floorMove { to { background-position: 0 64px; } }
+[data-theme="light"] .floor3d { opacity: .35; }
+
+/* logo */
+.brand-mark { width: 40px; height: 40px; background: none !important; box-shadow: none !important; border-radius: 12px; perspective: 400px; position: relative; }
+.brand-mark svg { width: 40px; height: 40px; border-radius: 12px; filter: drop-shadow(0 6px 16px rgba(46, 227, 139, .45)); transition: transform .8s var(--ease); transform-style: preserve-3d; }
+.brand:hover .brand-mark svg { transform: rotateY(360deg); }
+.logo-scene { perspective: 700px; display: grid; place-items: center; margin: 0 auto; }
+.logo-big { width: 84px !important; height: 84px !important; background: none !important; box-shadow: none !important; border-radius: 24px !important; animation: logoSway 7s ease-in-out infinite; transform-style: preserve-3d; position: relative; }
+.logo-big svg { width: 84px !important; height: 84px !important; border-radius: 24px; filter: drop-shadow(0 18px 38px rgba(46, 227, 139, .5)) drop-shadow(0 0 22px rgba(59, 130, 246, .35)); }
+.logo-big::after { content: ""; position: absolute; inset: -14px; border-radius: 34px; border: 1px solid color-mix(in srgb, var(--green) 35%, transparent); animation: ringPulse 3.2s ease-out infinite; }
+@keyframes logoSway { 0%, 100% { transform: rotateY(-22deg) rotateX(6deg) translateY(0); } 50% { transform: rotateY(22deg) rotateX(-4deg) translateY(-8px); } }
+@keyframes ringPulse { 0% { transform: scale(.9); opacity: .8; } 100% { transform: scale(1.35); opacity: 0; } }
+
+/* tilt cards with a moving highlight */
+.kpi2, .gate-card, .tilt { transform-style: preserve-3d; will-change: transform; transition: transform .25s var(--ease), border-color .25s, box-shadow .25s; }
+.kpi2.is-tilting, .gate-card.is-tilting { transition: transform .06s linear, border-color .25s, box-shadow .25s; box-shadow: 0 22px 50px rgba(0, 0, 0, .4), 0 0 0 1px color-mix(in srgb, var(--green) 30%, transparent); }
+.kpi2::before, .gate-card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .25s;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .10), transparent 60%); }
+.kpi2.is-tilting::before, .gate-card.is-tilting::before { opacity: 1; }
+.gate-card { position: relative; }
+.kpi:hover { transform: none; }
+@media (prefers-reduced-motion: reduce) { .floor3d, .logo-big, .logo-big::after { animation: none; } .fx-net { display: none; } }
+@media (max-width: 780px) { .floor3d { display: none; } }
+.gate { background: rgba(2, 6, 14, .28) !important; backdrop-filter: blur(1.5px) !important; }
+.gate-card { background: rgba(8, 14, 28, .72); backdrop-filter: blur(16px); }
+.floor3d { background-image: linear-gradient(rgba(46, 227, 139, .45) 1.5px, transparent 1.5px), linear-gradient(90deg, rgba(59, 130, 246, .40) 1.5px, transparent 1.5px); height: 70vh; }
+.floor3d { bottom: 0; height: 120vh; transform: perspective(640px) rotateX(72deg); transform-origin: 50% 100%; background-size: 90px 90px; animation-name: floorMove2; -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 70%); mask-image: linear-gradient(to top, #000 0%, transparent 70%); }
+@keyframes floorMove2 { to { background-position: 0 90px; } }
