@@ -20,8 +20,8 @@
       </div>
       <h1 id="gate-title">Welcome back</h1>
       <p class="muted">This server is protected. Enter the <code>API_KEY</code> from your <code>.env</code> file.</p>
-      <label class="field"><span>API key</span><input id="gate-key" type="password" autocomplete="current-password" required placeholder="paste your API key" /></label>
-      <label class="check"><input id="gate-remember" type="checkbox" /> <span>Remember on this device</span></label>
+      <label class="field"><span>API key</span><input id="gate-key" type="password" autocomplete="current-password" placeholder="paste your API key (only the first time)" /></label>
+      <label class="check"><input id="gate-remember" type="checkbox" checked /> <span>Remember on this device (so you paste it only once)</span></label>
       <p id="gate-error" class="error-text hidden"></p>
       <button class="btn primary lg" type="submit">Unlock dashboard</button>
     </form>

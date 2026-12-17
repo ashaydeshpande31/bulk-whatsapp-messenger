@@ -113,10 +113,13 @@ setTheme(document.documentElement.getAttribute('data-theme') || 'dark');
 clear($('#lock-btn')).append(ico('lock'));
 $('#theme-btn').addEventListener('click', () => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
 function lockNow() {
-  store.setKey('', false);
+  // A key saved on this device stays saved: locking only hides the screen, and one click opens it again.
+  let saved = false;
+  try { saved = Boolean(localStorage.getItem('bwm-key')); } catch { /* private mode */ }
+  if (!saved) store.setKey('', false);
   stopEvents();
   $('#app').classList.add('hidden');
-  showGate();
+  showGate(saved ? 'Locked. Press "Unlock dashboard" to continue.' : null);
 }
 $('#lock-btn').addEventListener('click', () => {
   if (!store.status?.authRequired) return toast('No API key is set on the server, so there is nothing to lock.', 'warn');
@@ -128,9 +131,11 @@ startAutoLock(() => { if (store.status?.authRequired && store.key) lockNow(); })
 $('#gate-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const note = $('#gate-error');
+  const typed = $('#gate-key').value.trim();
+  if (!typed && !store.key) { note.textContent = 'Paste your API key first (the API_KEY line from your .env file).'; note.classList.remove('hidden'); return; }
   note.textContent = 'Checking the key…';
   note.classList.remove('hidden');
-  store.setKey($('#gate-key').value.trim(), $('#gate-remember').checked);
+  if (typed) store.setKey(typed, $('#gate-remember').checked);
   $('#gate-key').value = '';
   boot();
 });
