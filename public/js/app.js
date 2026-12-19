@@ -2,14 +2,14 @@ import { isPrivate, setPrivate, startAutoLock } from './privacy.js';
 import { $, $$, api, clear, confirmDialog, connectEvents, fail, h, ico, onAuthRequired, onEvent, skeleton, store, stopEvents, toast } from './core.js';
 
 const ROUTES = [
-  { path: '', group: 'Operate', title: 'Overview', icon: 'dash', label: 'Dashboard', load: () => import('../views/dashboard.js') },
+  { path: '', group: 'Operate', title: 'Overview', icon: 'dash', label: 'Overview', load: () => import('../views/dashboard.js') },
   { path: 'new', group: 'Operate', title: 'New campaign', icon: 'rocket', label: 'New campaign', load: () => import('../views/wizard.js') },
   { path: 'campaigns', group: 'Operate', title: 'Campaigns', icon: 'list', label: 'Campaigns', load: () => import('../views/campaigns.js') },
   { path: 'contacts', group: 'Audience', title: 'Contacts', icon: 'users', label: 'Contacts', load: () => import('../views/contacts.js') },
   { path: 'templates', group: 'Audience', title: 'Templates', icon: 'doc', label: 'Templates', load: () => import('../views/templates.js') },
-  { path: 'connect', group: 'System', title: 'WhatsApp connection', icon: 'link', label: 'Connection', load: () => import('../views/connect.js') },
-  { path: 'privacy', group: 'System', title: 'Privacy', icon: 'shield', label: 'Privacy', load: () => import('../views/privacy.js') },
-  { path: 'settings', group: 'System', title: 'Settings', icon: 'gear', label: 'Settings', load: () => import('../views/settings.js') },
+  { path: 'connect', group: 'System', title: 'Connection', icon: 'link', label: 'Connection', load: () => import('../views/connect.js') },
+  { path: 'privacy', group: 'System', title: 'Settings & Privacy', icon: 'shield', label: 'Privacy', hidden: true, load: () => import('../views/privacy.js') },
+  { path: 'settings', group: 'System', title: 'Settings & Privacy', icon: 'gear', label: 'Settings & Privacy', load: () => import('../views/settings.js') },
 ];
 
 /* Daily limit card in the sidebar. The numbers come from the server (today's sent count and today's real limit). */
@@ -35,6 +35,7 @@ function buildNav() {
   const nav = clear($('#nav'));
   let group = null;
   for (const r of ROUTES) {
+    if (r.hidden) continue;
     if (r.group !== group) { group = r.group; nav.append(h('div', { class: 'nav-label' }, group)); }
     nav.append(h('a', { href: `#/${r.path}`, dataset: { path: r.path } }, ico(r.icon), h('span', null, r.label), r.path === 'connect' ? h('i', { class: 'nav-dot', id: 'nav-dot', title: 'WhatsApp connection' }) : null));
   }

@@ -1,3 +1,4 @@
+import privacyView from './privacy.js';
 import { api, banner, btn, fail, field, h, ico, store, toast } from '../js/core.js';
 
 export default async function settings(root) {
@@ -13,8 +14,8 @@ export default async function settings(root) {
   const replyOn = h('input', { type: 'checkbox', checked: s.optOutReply.enabled });
   const replyTxt = h('textarea', { rows: '3' }); replyTxt.value = s.optOutReply.text;
 
-  const form = h('div', { class: 'col' },
-    banner('info', 'Why limits matter', 'Slow, human-like sending protects your number. Low daily limits, random pauses and breaks make a ban much less likely. They are on by default; change them only if you know what you are doing.'),
+  const form = h('div', { class: 'grid g2 settings-grid' },
+    h('div', { class: 'span2' }, banner('info', 'Why limits matter', 'Slow, human-like sending protects your number. Low daily limits, random pauses and breaks make a ban much less likely. They are on by default; change them only if you know what you are doing.')),
     h('div', { class: 'card' }, h('h3', null, ico('clock'), 'Sending speed and limits'), h('div', { class: 'form-grid' },
       num('dailyCap', 'Messages per day', 'Across all campaigns. Starting low (like 30) is safest. The server also has a hard safety limit set in .env (MAX_DAILY_MESSAGES, 30 by default for WhatsApp Web).', { min: 1 }),
       num('delayMinSec', 'Shortest wait between messages (sec)', '', { min: 0 }), num('delayMaxSec', 'Longest wait between messages (sec)', 'A random time in between is used.', { min: 0 }),
@@ -47,6 +48,9 @@ export default async function settings(root) {
     try { s = await api('/settings', { method: 'PUT', body: next }); if (store.status) store.status.settings = s; toast('Settings saved'); } catch (e) { fail(e); }
   }
 
-  root.append(h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'Settings'), h('p', null, 'Safe defaults are already set. Changes apply to new messages immediately.')), btn('Save changes', { icon: 'check', cls: 'primary', onClick: save })), form,
+  root.append(h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'Settings & Privacy'), h('p', null, 'Safe defaults are already set. Changes apply to new messages immediately. Privacy options are further down.')), btn('Save changes', { icon: 'check', cls: 'primary', onClick: save })), form,
     h('div', { class: 'wiz-foot' }, h('span'), btn('Save changes', { icon: 'check', cls: 'primary lg', onClick: save })));
+  const privBox = h('div', { class: 'priv-section' });
+  root.append(privBox);
+  await privacyView(privBox);
 }

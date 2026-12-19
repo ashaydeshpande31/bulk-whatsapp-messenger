@@ -76,8 +76,9 @@ export default async function contacts(root, { navigate }) {
     if (!alive) return;
     const search = h('input', { type: 'search', placeholder: 'Search name or number…', value: q.search });
     search.addEventListener('input', debounce(() => { q.search = search.value; q.page = 1; draw(); }, 350));
-    const tagSel = h('select', null, h('option', { value: '' }, 'All tags'), ...tagsCache.map((t) => h('option', { value: t.tag, selected: t.tag === q.tag }, `${t.tag} (${t.count})`)));
-    tagSel.addEventListener('change', () => { q.tag = tagSel.value; q.page = 1; draw(); });
+    const chip = (label, val) => h('button', { type: 'button', class: `chipf ${q.tag === val ? 'on' : ''}`, 'aria-pressed': String(q.tag === val), onClick: () => { q.tag = q.tag === val ? '' : val; q.page = 1; draw(); } }, label);
+    const tagSel = h('div', { class: 'chipf-row' }, chip('All', ''), ...tagsCache.map((t) => chip(`${t.tag} (${t.count})`, t.tag)));
+    tagSel.firstChild.classList.toggle('on', !q.tag);
     const stSel = h('select', null, ...[['', 'Everyone'], ['false', 'Active only'], ['true', 'Opted out']].map(([v, l]) => h('option', { value: v, selected: v === q.optedOut }, l)));
     stSel.addEventListener('change', () => { q.optedOut = stSel.value; q.page = 1; draw(); });
 

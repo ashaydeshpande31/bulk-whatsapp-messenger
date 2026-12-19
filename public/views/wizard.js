@@ -21,11 +21,16 @@ export default async function wizard(root, { navigate }) {
   const go = (n) => { W.step = n; draw(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   function stepper() {
-    const bar = h('div', { class: 'stepper' });
-    STEPS.forEach((s, i) => {
+    const bar = h('ol', { class: 'v0-steps', 'aria-label': 'Campaign steps' });
+    STEPS.forEach((label, i) => {
       const n = i + 1;
-      bar.append(h('div', { class: `step ${W.step === n ? 'on' : ''} ${W.step > n ? 'done' : ''}` }, h('div', { class: 'dot' }, W.step > n ? ico('check') : String(n)), h('span', { class: 'lbl' }, s)));
-      if (i < STEPS.length - 1) bar.append(h('div', { class: `step-line ${W.step > n ? 'done' : ''}` }));
+      const done = W.step > n;
+      const active = W.step === n;
+      const item = h('li', { class: `${done ? 'done' : ''} ${active ? 'on' : ''}`, 'aria-current': active ? 'step' : undefined },
+        h('span', { class: 'sbar' }, h('i')),
+        h('span', { class: 'srow' }, h('span', { class: 'sdot' }, done ? ico('check') : String(n)), h('span', { class: 'slbl' }, label)));
+      if (done && (n !== 2 || W.imp)) { item.style.cursor = 'pointer'; item.addEventListener('click', () => go(n)); }
+      bar.append(item);
     });
     return bar;
   }

@@ -28,7 +28,7 @@ export default async function privacy(root) {
 
   const s = p.stored;
   root.append(
-    h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'Privacy'), h('p', null, 'Your contacts and messages stay on this computer. Here is exactly what is stored and where it goes.'))),
+    h('div', { class: 'page-head', id: 'privacy' }, h('div', null, h('h2', { class: 'h-section' }, 'Privacy'), h('p', null, 'Your contacts and messages stay on this computer. Here is exactly what is stored and where it goes.'))),
     p.protection.onlyThisComputer ? null : banner('warn', 'Open to your network', `The server listens on ${p.protection.host}, so other devices on your network can reach it. Keep a strong API_KEY set, or change HOST to 127.0.0.1 in .env.`),
     !p.protection.passwordSet ? banner('warn', 'No password set', 'Anyone who can open this page can see your contacts. Set a long API_KEY in .env.') : null,
 
