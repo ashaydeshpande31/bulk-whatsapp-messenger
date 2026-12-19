@@ -11,7 +11,7 @@ const TEXT = {
 
 export default async function connect(root) {
   const box = h('div');
-  root.append(box);
+  root.append(h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'Connection'), h('p', null, 'Link your WhatsApp, then send a test before your first campaign.'))), box);
   let alive = true;
   let testMsg = null; // the last test result stays on screen even when the page redraws
 
@@ -20,50 +20,65 @@ export default async function connect(root) {
     const st = store.status ?? (await api('/status'));
     const [sym, title, sub] = TEXT[wa.state] ?? TEXT.disconnected;
     const isMock = wa.provider === 'mock';
-    const left = h('div', { class: 'card', style: 'text-align:center' },
-      wa.state === 'qr' && wa.qr
-        ? h('div', { class: 'qr-box' }, h('img', { src: wa.qr, alt: 'WhatsApp QR code' }))
-        : h('div', { class: `big-state ${wa.state}` }, sym),
-      h('h2', { style: 'margin:14px 0 4px' }, title),
-      h('p', { class: 'muted' }, sub),
-      isMock ? h('p', { class: 'muted' }, 'Demo mode: nothing is really sent.') : null,
-      wa.info?.pushname ? h('p', null, 'Linked account: ', h('b', null, wa.info.pushname)) : null,
-      wa.error ? h('p', { class: 'error-text' }, wa.error) : null,
-      h('div', { class: 'row', style: 'justify-content:center;margin-top:12px' },
-        wa.state === 'ready' ? null : btn(wa.state === 'error' ? 'Try again' : 'Connect', { icon: 'link', cls: 'primary', onClick: async () => { try { await api('/whatsapp/connect', { method: 'POST' }); } catch (e) { fail(e); } } }),
-        wa.state === 'ready' && !isMock ? h('input', { id: 'test-phone', placeholder: 'Friend\'s number (optional)', style: 'max-width:190px', inputmode: 'tel' }) : null,
-        wa.state === 'ready' && !isMock ? btn('Send a test message', { icon: 'send', cls: '', onClick: async (ev) => {
-          const b = ev?.currentTarget; if (b) b.disabled = true;
-          const show = (kind, text) => { testMsg = [kind, text]; const o = document.getElementById('test-result'); if (o) clear(o).append(banner(kind, null, text)); };
-          show('info', 'Sending a test message. This can take up to 30 seconds…');
-          try {
-            const to = (document.getElementById('test-phone')?.value ?? '').trim();
-            const r = await api('/whatsapp/test', { method: 'POST', body: to ? { phone: to } : {} });
-            const took = r.steps.map((x) => `${x.step}: ${x.ok ? 'OK' : 'FAILED'} (${(x.ms / 1000).toFixed(1)}s)`).join(' · ');
-            show(r.ok ? 'good' : 'warn', r.ok ? `WhatsApp accepted the message and confirmed it. ${(document.getElementById('test-phone')?.value ?? '').trim() ? 'Ask that person if it arrived.' : 'Look at the top of your chat list for "You" or "Message yourself".'} ${took}` : `Test failed. ${took}. ${r.error}`);
-          } catch (e) { show('warn', `Test could not run: ${e.message ?? e}`); } finally { if (b) b.disabled = false; }
-        } }) : null,
-        isMock ? null : btn('Log out', { icon: 'x', cls: 'danger', onClick: async () => {
-          if (!(await confirmDialog('Log out of WhatsApp?', 'This unlinks the number from this app. You will need to scan the QR code again.', 'Log out', true))) return;
-          try { await api('/whatsapp/logout', { method: 'POST' }); toast('Logged out', 'warn'); } catch (e) { fail(e); }
-        } })),
+    const ready = wa.state === 'ready';
+    const badge = isMock ? ['draft', 'Demo'] : ready ? ['sent', 'Connected'] : wa.state === 'error' ? ['failed', 'Problem'] : wa.state === 'qr' ? ['pending', 'Waiting for scan'] : ['pending', wa.state === 'disconnected' ? 'Not linked' : 'Starting'];
+
+    /* ----- left card: link your WhatsApp ----- */
+    const frame = h('div', { class: 'qr-frame' },
+      h('div', { class: 'qr-inner' },
+        wa.state === 'qr' && wa.qr ? h('img', { src: wa.qr, alt: 'WhatsApp QR code' })
+          : h('div', { class: `qr-state ${ready || isMock ? 'ok' : wa.state}` }, h('span', null, ready || isMock ? '✓' : wa.state === 'error' ? '!' : '…'), h('b', null, isMock ? 'Demo mode' : title)),
+        wa.state === 'qr' && wa.qr ? h('i', { class: 'qr-scan' }) : null));
+    const steps = h('ol', { class: 'qr-steps' },
+      ...['Open WhatsApp on your phone', 'Tap Settings, then Linked devices', 'Tap Link a device and point your camera at the code'].map((t, i) => h('li', null, h('span', { class: 'n' }, String(i + 1)), h('span', null, t))));
+    const linked = h('div', { class: 'linked-box' },
+      h('span', { class: 'lb-ico' }, ico('phone')),
+      h('div', null, h('b', null, wa.info?.pushname ? h('span', { class: 'pii' }, wa.info.pushname) : isMock ? 'Demo connection' : 'Linked'), h('small', null, isMock ? 'Nothing is really sent in demo mode.' : 'Keep your phone online while campaigns send.')));
+    const left = h('div', { class: 'card' },
+      h('div', { class: 'cardhead' }, h('div', null, h('h3', null, 'Link your WhatsApp'), h('p', null, 'Your phone stays the sender. Messages go out from your own number.')), h('span', { class: `badge ${badge[0]}` }, badge[1])),
+      h('div', { class: 'link-body' }, frame,
+        h('div', { class: 'col grow' },
+          ready || isMock ? linked : steps,
+          !ready && !isMock ? h('p', { class: 'muted', style: 'margin:0;font-size:13px' }, sub) : null,
+          wa.error ? h('p', { class: 'error-text', style: 'margin:0' }, wa.error) : null,
+          h('div', { class: 'row wrap' },
+            ready || isMock ? null : btn(wa.state === 'error' ? 'Try again' : wa.state === 'qr' ? 'New code' : 'Connect', { icon: 'link', cls: 'primary', onClick: async () => { try { await api('/whatsapp/connect', { method: 'POST' }); } catch (e) { fail(e); } } }),
+            isMock ? null : btn('Log out', { icon: 'x', cls: 'danger', onClick: async () => {
+              if (!(await confirmDialog('Log out of WhatsApp?', 'This unlinks the number from this app. You will need to scan the QR code again.', 'Log out', true))) return;
+              try { await api('/whatsapp/logout', { method: 'POST' }); toast('Logged out', 'warn'); } catch (e) { fail(e); }
+            } })))));
+
+    /* ----- right card: send a test message ----- */
+    const canTest = ready && !isMock;
+    const phone = h('input', { id: 'test-phone', type: 'tel', inputmode: 'tel', placeholder: 'Your own number, or leave empty to message yourself', disabled: !canTest });
+    const run = btn('Send a test message', { icon: 'send', cls: 'primary lg', disabled: !canTest, onClick: async (ev) => {
+      const b = ev?.currentTarget; if (b) b.disabled = true;
+      const show = (kind, text) => { testMsg = [kind, text]; const o = document.getElementById('test-result'); if (o) clear(o).append(banner(kind, null, text)); };
+      show('info', 'Sending a test message. This can take up to 30 seconds…');
+      try {
+        const to = (document.getElementById('test-phone')?.value ?? '').trim();
+        const r = await api('/whatsapp/test', { method: 'POST', body: to ? { phone: to } : {} });
+        const took = r.steps.map((x) => `${x.step}: ${x.ok ? 'OK' : 'FAILED'} (${(x.ms / 1000).toFixed(1)}s)`).join(' · ');
+        show(r.ok ? 'good' : 'warn', r.ok ? `WhatsApp accepted the message and confirmed it. ${to ? 'Ask that person if it arrived.' : 'Look at the top of your chat list for "You" or "Message yourself".'} ${took}` : `The test failed. ${r.error ?? ''} ${took}`);
+      } catch (e) { show('warn', `Test could not run: ${e.message ?? e}`); } finally { if (b) b.disabled = false; }
+    } });
+    const right = h('div', { class: 'card' },
+      h('div', { class: 'cardhead' }, h('div', null, h('h3', null, 'Send a test message'), h('p', null, 'Check that everything works by messaging yourself first.'))),
+      h('div', { class: 'test-box' },
+        h('small', null, 'To'), phone,
+        h('small', { style: 'margin-top:10px' }, 'Message'),
+        h('p', null, 'Test from Bulk Messenger. If you can read this, you are ready to send.')),
+      run,
+      h('p', { class: 'muted', style: 'text-align:center;font-size:12.5px;margin:10px 0 0' }, canTest ? 'Sent through your real WhatsApp. Use your own number or a friend who expects it.' : isMock ? 'Switch to Real mode (top bar) to send a real test.' : 'Link your WhatsApp first.'),
       h('div', { id: 'test-result', style: 'margin-top:12px' }, testMsg ? banner(testMsg[0], null, testMsg[1]) : null));
 
-    const how = h('div', { class: 'card' },
-      h('h3', null, 'How to link your phone'),
-      h('ol', { class: 'steps-list' },
-        h('li', null, h('span', null, 'Open WhatsApp on your phone.')),
-        h('li', null, h('span', null, 'Tap the menu (⋮) or Settings, then ', h('b', null, 'Linked devices'), '.')),
-        h('li', null, h('span', null, 'Tap ', h('b', null, 'Link a device'), ' and point the camera at the QR code.')),
-        h('li', null, h('span', null, 'Wait a few seconds. This page turns green when it works.'))),
-      h('div', { class: 'sp' }),
-      wa.provider === 'webjs'
-        ? banner('warn', 'Please read', 'This uses your own WhatsApp through WhatsApp Web, which is an unofficial method. WhatsApp can restrict or ban numbers that send many messages. Use a spare number, keep the daily limit low, and only message people who agreed to hear from you. For serious use, the official WhatsApp Business Cloud API is the safe choice.')
-        : wa.provider === 'cloud'
-          ? banner('good', 'Official API', 'You are using the WhatsApp Business Cloud API. Messages to people who have not messaged you in the last 24 hours must use an approved template.')
-          : banner('info', 'Demo mode', 'The mock provider lets you try the whole app without WhatsApp. Numbers ending in 0000, 1111, 2222 or 3333 imitate different problems.'));
+    const note = wa.provider === 'webjs'
+      ? banner('warn', 'Please read', 'This uses your own WhatsApp through WhatsApp Web, which is an unofficial method. WhatsApp can restrict or ban numbers that send many messages. Use a spare number, keep the daily limit low, and only message people who agreed to hear from you. The official WhatsApp Business Cloud API is the safe choice for serious use.')
+      : wa.provider === 'cloud'
+        ? banner('good', 'Official API', 'You are using the WhatsApp Business Cloud API. Messages to people who have not messaged you in the last 24 hours must use an approved template.')
+        : banner('info', 'Demo mode', 'The mock provider lets you try the whole app without WhatsApp. Numbers ending in 0000, 1111, 2222 or 3333 imitate different problems.');
 
-    const parts = [modeCard(wa), h('div', { class: 'sp' }), h('div', { class: 'grid g2' }, left, how)];
+    const parts = [h('div', { class: 'grid g-conn' }, left, right), h('div', { class: 'sp' }), note];
     if (isMock) parts.push(h('div', { class: 'sp' }), simulator());
     clear(box).append(...parts);
     void st;

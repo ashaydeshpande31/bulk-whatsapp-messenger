@@ -86,7 +86,7 @@ export default async function contacts(root, { navigate }) {
     const rows = res.items.map((c) => {
       const cb = h('input', { type: 'checkbox', checked: picked.has(c.id), 'aria-label': `Select ${c.name || c.phone}` });
       cb.addEventListener('change', () => { cb.checked ? picked.add(c.id) : picked.delete(c.id); bar(); });
-      return h('tr', null, h('td', null, cb), h('td', null, h('b', { class: 'pii' }, c.name || '—')), h('td', { class: 'mono pii' }, '+' + c.phone),
+      return h('tr', null, h('td', null, cb), h('td', null, h('div', { class: 'who' }, h('span', { class: 'av' }, ((c.name || '#').trim()[0] ?? '#').toUpperCase()), h('b', { class: 'pii' }, c.name || '—'))), h('td', { class: 'mono pii' }, '+' + c.phone),
         h('td', null, ...c.tags.map((t) => h('span', { class: 'tag' }, t))),
         h('td', null, c.optedOut ? h('span', { class: 'badge failed', title: `since ${fmtDate(c.optedOutAt)} (${c.optOutSource ?? ''})` }, 'opted out') : h('span', { class: 'badge sent' }, 'active')),
         h('td', { class: 'nowrap' }, btn('', { icon: 'gear', cls: 'sm ghost', title: 'Edit', onClick: () => editor(c) }),

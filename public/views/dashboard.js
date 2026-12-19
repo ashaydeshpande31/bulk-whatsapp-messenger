@@ -146,6 +146,129 @@ function trendChart(days) {
     body);
 }
 
+
+/* ---------- v0 layout helpers: greeting, KPI row, 7-day area chart, recent campaigns ---------- */
+function greeting(name) {
+  const hr = new Date().getHours();
+  const part = hr < 5 ? 'Good evening' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+  return name ? `${part}, ${name.split(' ')[0]}` : part;
+}
+
+const SVGNS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs = {}, ...kids) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  e.append(...kids);
+  return e;
+}
+
+/* smooth line through points (monotone-ish cubic), used for the area chart */
+function smooth(pts) {
+  if (pts.length < 2) return '';
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i];
+    const [x1, y1] = pts[i + 1];
+    const cx = (x0 + x1) / 2;
+    d += ` C${cx},${y0} ${cx},${y1} ${x1},${y1}`;
+  }
+  return d;
+}
+
+function weekChart(days) {
+  const data = days.slice(-7);
+  const total = data.reduce((a, d) => a + d.sent, 0);
+  const failedTotal = data.reduce((a, d) => a + d.failed, 0);
+  const W = 640, H = 230, L = 34, R = 8, T = 12, B = 26;
+  const top = niceMax(Math.max(1, ...data.map((d) => Math.max(d.sent, d.failed))));
+  const x = (i) => L + (data.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (data.length - 1));
+  const y = (v) => T + (H - T - B) * (1 - v / top);
+  const sentPts = data.map((d, i) => [x(i), y(d.sent)]);
+  const failPts = data.map((d, i) => [x(i), y(d.failed)]);
+  const area = (pts) => `${smooth(pts)} L${pts[pts.length - 1][0]},${H - B} L${pts[0][0]},${H - B} Z`;
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'wk-svg', role: 'img', 'aria-label': `Messages sent and failed over the last ${data.length} days` });
+  svg.append(svgEl('defs', {},
+    svgEl('linearGradient', { id: 'wk-s', x1: 0, y1: 0, x2: 0, y2: 1 }, svgEl('stop', { offset: '0%', 'stop-color': 'var(--green)', 'stop-opacity': '.35' }), svgEl('stop', { offset: '100%', 'stop-color': 'var(--green)', 'stop-opacity': '0' })),
+    svgEl('linearGradient', { id: 'wk-f', x1: 0, y1: 0, x2: 0, y2: 1 }, svgEl('stop', { offset: '0%', 'stop-color': 'var(--red)', 'stop-opacity': '.28' }), svgEl('stop', { offset: '100%', 'stop-color': 'var(--red)', 'stop-opacity': '0' }))));
+  for (const f of [0, 0.5, 1]) {
+    const gy = y(top * f);
+    svg.append(svgEl('line', { x1: L, x2: W - R, y1: gy, y2: gy, class: 'wk-grid' }));
+    const t = svgEl('text', { x: L - 8, y: gy + 4, 'text-anchor': 'end', class: 'wk-tick' }); t.textContent = fmtNum(Math.round(top * f)); svg.append(t);
+  }
+  if (failedTotal) { svg.append(svgEl('path', { d: area(failPts), fill: 'url(#wk-f)' }), svgEl('path', { d: smooth(failPts), class: 'wk-line f' })); }
+  svg.append(svgEl('path', { d: area(sentPts), fill: 'url(#wk-s)' }), svgEl('path', { d: smooth(sentPts), class: 'wk-line s' }));
+  data.forEach((d, i) => {
+    const t = svgEl('text', { x: x(i), y: H - 6, 'text-anchor': 'middle', class: 'wk-tick' });
+    t.textContent = new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' });
+    svg.append(t);
+  });
+  const tip = h('div', { class: 'tc-tip' });
+  const wrap = h('div', { class: 'wk-wrap' }, svg, tip);
+  const hit = (i) => {
+    const d = data[i];
+    clear(tip).append(h('b', null, new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })),
+      h('span', null, h('i', { style: 'background:var(--green)' }), `Sent ${fmtNum(d.sent)}`), h('span', null, h('i', { style: 'background:var(--red)' }), `Failed ${fmtNum(d.failed)}`));
+    tip.style.left = `${Math.min(Math.max((x(i) / W) * 100, 14), 86)}%`; tip.style.top = '6px'; tip.classList.add('on');
+  };
+  const colW = (W - L - R) / Math.max(data.length - 1, 1);
+  data.forEach((_, i) => {
+    const r = svgEl('rect', { x: x(i) - colW / 2, y: T, width: colW, height: H - T - B, fill: 'transparent', tabindex: 0, 'aria-label': `${data[i].date}: ${data[i].sent} sent, ${data[i].failed} failed` });
+    r.addEventListener('mouseenter', () => hit(i)); r.addEventListener('focus', () => hit(i));
+    r.addEventListener('mouseleave', () => tip.classList.remove('on')); r.addEventListener('blur', () => tip.classList.remove('on'));
+    svg.append(r);
+  });
+  return h('div', { class: 'card wk' },
+    h('div', { class: 'cardhead' },
+      h('div', null, h('h3', null, 'Last 7 days'), h('p', null, `${fmtNum(total)} message${total === 1 ? '' : 's'} sent this week`)),
+      h('div', { class: 'legend' }, h('span', null, h('i', { style: 'background:var(--green)' }), 'Sent'), h('span', null, h('i', { style: 'background:var(--red)' }), 'Failed'))),
+    total || failedTotal ? wrap : empty('📈', 'Nothing sent this week yet', 'Send a campaign and your week will draw itself here.'));
+}
+
+function recentList(o, navigate) {
+  const list = o.recentCampaigns;
+  return h('div', { class: 'card rcl' },
+    h('div', { class: 'cardhead' }, h('div', null, h('h3', null, 'Recent campaigns'), h('p', null, 'Tap a campaign to see its live log')), btn('View all', { cls: 'sm', onClick: () => navigate('campaigns') })),
+    !list.length ? empty('🚀', 'No campaigns yet', 'Upload a list and send your first message.', btn('Start now', { cls: 'primary', icon: 'rocket', onClick: () => navigate('new') }))
+      : h('ul', { class: 'rcl-list' }, ...list.map((c) => {
+        const done = c.sent + c.failed;
+        const pctDone = c.total ? Math.round((done / c.total) * 100) : 0;
+        return h('li', null, h('a', { href: `#/campaigns/${c.id}`, class: 'rcl-item' },
+          h('div', { class: 'grow' },
+            h('div', { class: 'rcl-top' }, h('b', { class: 'ellipsis' }, c.name), h('span', { class: `badge ${c.status}` }, c.status)),
+            h('div', { class: 'rcl-bar' }, h('div', { class: 'bar-track thin' }, h('div', { class: `bar-fill${c.status === 'running' ? ' live' : ''}`, style: `width:${pctDone}%` })), h('small', null, `${fmtNum(c.sent)}/${fmtNum(c.total)} sent`)),
+            h('small', { class: 'faint' }, ago(c.startedAt ?? c.createdAt))),
+          h('span', { class: 'rcl-go', 'aria-hidden': 'true' }, '›')));
+      })));
+}
+
+function kpiRow(o) {
+  const days = o.last90Days ?? [];
+  const today = days.find((d) => d.date === o.today.date)?.sent ?? o.today.sent;
+  const yDate = new Date(`${o.today.date}T00:00:00`); yDate.setDate(yDate.getDate() - 1);
+  const yKey = `${yDate.getFullYear()}-${String(yDate.getMonth() + 1).padStart(2, '0')}-${String(yDate.getDate()).padStart(2, '0')}`;
+  const yest = days.find((d) => d.date === yKey)?.sent ?? 0;
+  const vs = !today ? 'Nothing sent yet today' : yest ? `${today >= yest ? '+' : ''}${Math.round(((today - yest) / yest) * 100)}% vs yesterday` : today ? 'First sends in a while' : 'Nothing sent yet today';
+  const delivered = o.messages.sent && o.deliveryRate != null ? Math.round((o.messages.sent * o.deliveryRate) / 100) : 0;
+  const worst = o.topProblems?.find((p) => p.status === 'failed');
+  const cap = o.today.dailyCap || 1;
+  const used = Math.min(1, o.today.sent / cap);
+  const card = (label, val, note, icon, tone) => {
+    const v = h('div', { class: 'k-val' }, '0');
+    queueMicrotask(() => countUp(v, val));
+    return h('div', { class: 'card kpi2 hover' }, h('div', { class: 'k-top' }, h('span', null, label), h('span', { class: `k-ico ${tone}` }, ico(icon))), v, h('div', { class: 'k-sub' }, note));
+  };
+  const r = ring({ value: o.today.sent, max: cap, size: 76, stroke: 8, color: used >= 1 ? 'var(--red)' : used >= 0.8 ? 'var(--amber)' : 'var(--green)', label: `${Math.round(used * 100)}%` });
+  const lim = h('div', { class: 'card kpi2 hover kpi-ring' },
+    h('div', { class: 'grow' }, h('div', { class: 'k-top' }, h('span', null, 'Daily limit used')),
+      h('div', { class: 'k-val sm' }, fmtNum(o.today.sent), h('span', { class: 'of' }, `/${fmtNum(cap)}`)),
+      h('div', { class: 'k-sub' }, `${fmtNum(Math.max(cap - o.today.sent, 0))} left today`)), r);
+  return h('div', { class: 'grid g4 kpirow' },
+    card('Sent today', today, vs, 'send', 'g'),
+    card('Delivered', delivered, o.deliveryRate == null ? 'No sent messages yet' : `${pct(o.deliveryRate)} delivery rate`, 'check', 'p'),
+    card('Failed', o.messages.failed, worst ? reasonText(worst.reason) : 'No failures so far', 'warn', 'r'),
+    lim);
+}
+
 export default async function dashboard(root, { navigate }) {
   const holder = h('div', { class: 'col', style: 'gap:var(--s-3)' });
   root.append(holder);
@@ -266,41 +389,31 @@ export default async function dashboard(root, { navigate }) {
     const ready = wa.state === 'ready';
     const frag = [];
 
+    const running = o.recentCampaigns.find((c) => c.status === 'running');
+    const sub = running
+      ? `"${running.name}" is going out right now. ${fmtNum(running.sent)} of ${fmtNum(running.total)} people have it so far.`
+      : ready ? 'Everything is connected. Ready when you are.' : 'Connect WhatsApp to start sending.';
     frag.push(h('div', { class: 'page-head' },
       h('div', null,
-        h('h1', null, 'Overview'),
-        h('p', null, ready ? 'Everything is connected. Ready when you are.' : 'Connect WhatsApp to start sending.')),
+        h('h1', null, greeting(wa.provider === 'mock' ? '' : wa.info?.pushname)),
+        h('p', null, sub)),
       h('div', { class: 'row wrap' },
-        btn('New campaign', { icon: 'rocket', cls: 'primary lg', onClick: () => navigate('new') }))));
+        btn('New campaign', { icon: 'plus', cls: 'primary lg', onClick: () => navigate('new') }))));
 
     for (const w of st.warnings) {
       if (w.includes('Mock')) continue; // the demo bar at the top already says this
       frag.push(banner('warn', null, w));
     }
 
-    const spark = sparkBars(o.last90Days.slice(-14).map((d) => ({ label: d.date, n: d.sent })), { color: '#2ee38b', hgt: 30 });
-    const k1 = kpi({ accent: 'var(--blue)', icon: 'users', label: 'Active contacts', sub: `${fmtNum(o.contacts.total)} in total · ${fmtNum(o.contacts.optedOut)} opted out` });
-    const k2 = kpi({ accent: 'var(--green)', icon: 'send', label: 'Messages sent', sub: `${fmtNum(o.today.sent)} today · last 14 days`, spark });
-    const k3 = kpi({ accent: 'var(--amber)', icon: 'check', label: 'Success rate', sub: o.successRate === null ? 'Nothing sent yet' : `${fmtNum(o.messages.sent)} of ${fmtNum(o.messages.sent + o.messages.failed)} attempts went through` });
-    const k4 = kpi({ accent: 'var(--violet)', icon: 'eye', label: 'Read rate', sub: o.readRate === null ? 'No sent messages yet' : `${pct(o.deliveryRate)} delivered to the phone` });
-    frag.push(h('div', { class: 'grid g4' }, k1.el, k2.el, k3.el, k4.el));
-    queueMicrotask(() => {
-      countUp(k1.val, o.contacts.active);
-      countUp(k2.val, o.messages.sent);
-      countUp(k3.val, o.successRate, { suffix: '%', decimals: 1 });
-      countUp(k4.val, o.readRate, { suffix: '%', decimals: 1 });
-    });
+    frag.push(kpiRow(o));
+    frag.push(h('div', { class: 'grid g-v0' }, weekChart(o.last90Days), recentList(o, navigate)));
 
     waBox = h('div', { class: 'card' }, h('h3', null, ico('phone'), 'WhatsApp connection ', h('small', null, 'live')), waPanel(wa, st, o));
-    frag.push(h('div', { class: 'grid g-main' }, trendChart(o.last90Days), waBox));
-
     frag.push(h('div', { class: 'dash-grid' },
+      waBox,
       h('div', { class: 'card' }, h('h3', null, ico('clock'), 'Daily limit'), limitPanel(o, st)),
       h('div', { class: 'card' }, h('h3', null, ico('shield'), 'Consent and opt-outs'), consentPanel(o, st)),
-      h('div', { class: 'card' }, h('h3', null, ico('warn'), 'Top problems'), problemsPanel(o))));
-
-    frag.push(h('div', { class: 'dash-grid two' },
-      h('div', { class: 'card' }, h('h3', null, ico('list'), 'Recent campaigns', h('span', { class: 'right' }, btn('View all', { cls: 'sm', onClick: () => navigate('campaigns') }))), campaignsPanel(o)),
+      h('div', { class: 'card' }, h('h3', null, ico('warn'), 'Top problems'), problemsPanel(o)),
       h('div', { class: 'card' }, h('h3', null, ico('clock'), 'Activity timeline'), timelinePanel(o))));
 
     clear(holder).append(...frag);
