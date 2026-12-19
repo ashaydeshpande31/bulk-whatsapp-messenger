@@ -76,22 +76,49 @@ export default async function wizard(root, { navigate }) {
     zone.addEventListener('drop', (e) => upload(e.dataTransfer.files[0]));
 
     /* Type or paste numbers by hand: handy for a first test with your own number. */
+    /* Friendly parser: one number per line, several numbers on one line (spaces, commas, semicolons), with or without a name. */
+    const parseTyped = (text) => {
+      const out = [];
+      for (const line of text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
+        const at = line.search(/[+\d(]/);
+        if (at < 0) { out.push({ name: '', phone: line }); continue; }
+        const name = line.slice(0, at).replace(/[\s,;:\-|]+$/, '').trim();
+        const rest = line.slice(at);
+        if (/[A-Za-z]/.test(rest)) { /* number followed by a name: keep the old way */
+          const m = line.match(/^(.*?)[\s,;:\-|]*(\+?\d[\d\s().-]{6,}\d)\s*$/);
+          const r = !name && line.match(/^([+\d(][\d\s().+-]*\d)[\s,;:|-]+([A-Za-z].*)$/);
+          out.push(r ? { name: r[2].trim(), phone: r[1].trim() } : m ? { name: m[1].trim(), phone: m[2].trim() } : { name: '', phone: line });
+          continue;
+        }
+        const found = [];
+        for (const chunk of rest.split(/[,;|\t]+/).map((x) => x.trim()).filter(Boolean)) {
+          let cur = '', digits = 0;
+          for (const tok of chunk.split(/\s+/)) {
+            const d = tok.replace(/\D/g, '').length;
+            if (cur && (tok.startsWith('+') || digits >= 10)) { found.push(cur); cur = ''; digits = 0; }
+            cur = cur ? `${cur} ${tok}` : tok; digits += d;
+          }
+          if (cur) found.push(cur);
+        }
+        for (const ph of found) out.push({ name: found.length === 1 ? name : '', phone: ph });
+      }
+      return out;
+    };
+    const typedCount = h('small', { class: 'muted', 'aria-live': 'polite' }, '');
     const typed = h('textarea', { rows: '5', placeholder: 'Aarav Sharma, +91 98765 43210\nDiya Patel, +91 91234 56789\nKabir Singh, +91 90000 11223', 'aria-label': 'Type or paste phone numbers', style: 'width:100%;font-family:inherit' });
     const typedCard = h('div', { class: 'card', style: 'margin-top:16px' },
       h('h3', null, ico('list'), 'Or type the numbers yourself ', h('small', null, 'best for a small test')),
-      h('p', { class: 'muted' }, 'One person per line, as name, number (the name is optional). Tip: put your own number first to test. We check them in the next step before anything is sent.'),
-      typed,
+      h('p', { class: 'muted' }, 'Type or paste numbers any way you like: one per line, or several on one line separated by spaces or commas. A name before a number is optional (Aarav, +91 98765 43210). Tip: put your own number first to test. We check them in the next step before anything is sent.'),
+      typed, typedCount,
       h('div', { class: 'row', style: 'margin-top:10px' }, btn('Use these numbers', { cls: 'primary', onClick: () => {
-        const lines = typed.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-        if (!lines.length) return toast('Type at least one number first', 'warn');
+        const items = parseTyped(typed.value);
+        if (!items.length) return toast('Type at least one number first', 'warn');
         const q = (v) => `"${v.replace(/"/g, '""')}"`;
-        const rows = lines.map((l) => {
-          const m = l.match(/^(.*?)[\s,;:\-|]*(\+?\d[\d\s().-]{6,}\d)\s*$/);
-          return m ? `${q(m[1].trim())},${q(m[2].trim())}` : `${q('')},${q(l)}`;
-        });
+        const rows = items.map((r) => `${q(r.name)},${q(r.phone)}`);
         upload(new File([`Name,Phone\n${rows.join('\n')}\n`], 'typed-numbers.csv', { type: 'text/csv' }));
       } })));
 
+    typed.addEventListener('input', () => { const n = parseTyped(typed.value).length; typedCount.textContent = n ? `${n} number${n === 1 ? '' : 's'} found` : ''; });
     const saved = h('div', { class: 'grid g2', style: 'margin-top:16px' },
       h('div', { class: 'card hover choice', onClick: async () => {
         try {
