@@ -144,6 +144,15 @@ async function detail(root, { navigate }, id) {
     while (logList.children.length > 60) logList.lastChild.remove();
   }
 
+  /* delivery state of a sent message: one tick = sent, two ticks = delivered, blue = read */
+  function deliveryCell(m) {
+    if (m.delivery === 'read') return h('span', { class: 'dlv read', title: 'The person opened your message' }, '✓✓ Read');
+    if (m.delivery === 'delivered') return h('span', { class: 'dlv ok', title: 'Reached the person\'s phone' }, '✓✓ Delivered');
+    const hrs = m.sentAt ? (Date.now() - new Date(m.sentAt).getTime()) / 3600000 : 0;
+    return h('span', { class: 'dlv wait', title: 'WhatsApp has your message but it has not reached their phone yet. Usually their phone is off or offline. It can also mean they blocked you or are not on WhatsApp. This updates by itself when it is delivered.' },
+      hrs > 24 ? '✓ Not delivered yet' : '✓ Waiting for delivery', h('small', null, hrs > 24 ? 'phone offline? (over 24 h)' : 'phone offline for now'));
+  }
+
   /* ---- messages table ---- */
   async function paintMessages() {
     const p = new URLSearchParams({ page: mq.page, pageSize: 15, ...(mq.status ? { status: mq.status } : {}), ...(mq.search ? { search: mq.search } : {}) });
@@ -156,8 +165,9 @@ async function detail(root, { navigate }, id) {
     search.addEventListener('input', debounce(() => { mq.search = search.value; mq.page = 1; paintMessages(); }, 350));
     const rows = res.items.map((m) => h('tr', null,
       h('td', { class: 'pii' }, m.name || '—'), h('td', { class: 'mono pii' }, '+' + m.phone), h('td', null, h('span', { class: `badge ${m.status}` }, m.status)),
-      h('td', null, m.delivery && m.status === 'sent' ? m.delivery : '', m.reason ? reasonText(m.reason) : ''), h('td', { class: 'nowrap faint' }, m.sentAt ? fmtDate(m.sentAt) : '')));
-    clear(msgCard).append(h('div', { class: 'card' }, h('h3', null, 'Every message'), h('div', { class: 'toolbar' }, tabs, h('div', { class: 'grow' }), search),
+      h('td', null, m.status === 'sent' ? deliveryCell(m) : '', m.reason ? reasonText(m.reason) : ''), h('td', { class: 'nowrap faint' }, m.sentAt ? fmtDate(m.sentAt) : '')));
+    const waiting = cn.delivered != null ? Math.max(0, cn.sent - cn.delivered) : 0;
+    clear(msgCard).append(h('div', { class: 'card' }, h('h3', null, 'Every message'), waiting ? h('p', { class: 'dlv-note' }, `${waiting} message${waiting === 1 ? ' is' : 's are'} sent but not delivered yet. That is normal when someone's phone is off or has no internet. Delivery updates by itself when they come online.`) : null, h('div', { class: 'toolbar' }, tabs, h('div', { class: 'grow' }), search),
       res.items.length ? h('div', null, h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', null, 'Name'), h('th', null, 'Number'), h('th', null, 'Status'), h('th', null, 'Details'), h('th', null, 'Sent'))), h('tbody', null, ...rows))), pager(res.page, res.totalPages, res.total, (n) => { mq.page = n; paintMessages(); })) : h('p', { class: 'muted' }, 'No messages match.')));
     if (search.value) { search.focus(); search.setSelectionRange(search.value.length, search.value.length); }
   }
@@ -204,5 +214,10 @@ async function detail(root, { navigate }, id) {
     onEvent('message', (m) => { if (m.campaignId === id) pushLog(m); }),
   ];
   const etaTimer = setInterval(() => { if (alive && ['running', 'queued'].includes(c.status)) api(`/campaigns/${id}`).then((n) => { c.etaSeconds = n.etaSeconds; paintHero(); }).catch(() => {}); }, 15000);
-  return () => { alive = false; offs.forEach((o) => o()); clearInterval(etaTimer); };
+  const dlTimer = setInterval(() => {
+    if (!alive || document.hidden) return;
+    if (c.counts.delivered == null || c.counts.sent <= c.counts.delivered) return;
+    api(`/campaigns/${id}`).then((n) => { c = { ...c, counts: n.counts }; paintMessages(); paintSide(); }).catch(() => {});
+  }, 20000);
+  return () => { alive = false; offs.forEach((o) => o()); clearInterval(etaTimer); clearInterval(dlTimer); };
 }
