@@ -659,3 +659,112 @@ body:has(#app:not(.hidden)) .fx-net { opacity: .6; }
 /* the globe covers the whole screen, no fade mask */
 .fx-wave { top: 0; height: 100% !important; -webkit-mask-image: none !important; mask-image: none !important; opacity: 1; }
 body:has(#app:not(.hidden)) .fx-wave { opacity: .5; }
+
+/* =====================================================================
+   v0 skin: palette, glass cards, sidebar, top bar and phone bottom bar
+   taken from the v0 design. Pure CSS, nothing here changes behaviour.
+   ===================================================================== */
+:root:not([data-theme="light"]) {
+  --bg: #07090d; --bg2: #0a0d12; --card-solid: #10141b; --card2: #161b24;
+  --line: rgba(255, 255, 255, .07); --line2: rgba(255, 255, 255, .12);
+  --text: #eef1f5; --dim: #8b95a7; --faint: #5f6a7d;
+  --green: #34f0a0; --green2: #17b873; --blue: #4d8dff; --red: #ff5c6c; --amber: #f6b93b; --violet: #a99bff;
+  --card: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .015));
+  --input: rgba(255, 255, 255, .04);
+}
+[data-theme="light"] {
+  --bg: #f3f5f8; --bg2: #ffffff; --card-solid: #ffffff; --card2: #e8ecf2;
+  --line: rgba(13, 18, 27, .09); --line2: rgba(13, 18, 27, .16);
+  --text: #0d121b; --dim: #5a6475; --faint: #7a8496;
+  --green: #0e9a62; --green2: #0b7d4f; --blue: #2f6fe4; --red: #d9334a; --amber: #b45309; --violet: #6d4fe0;
+  --card: linear-gradient(180deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .75));
+  --input: rgba(13, 18, 27, .04);
+}
+:root:not([data-theme="light"]) body {
+  background:
+    radial-gradient(60rem 30rem at 15% -10%, rgba(52, 240, 160, .10), transparent 70%),
+    radial-gradient(50rem 28rem at 95% -5%, rgba(77, 141, 255, .10), transparent 70%), #07090d;
+  background-attachment: fixed;
+}
+[data-theme="light"] body {
+  background:
+    radial-gradient(60rem 30rem at 15% -10%, rgba(14, 154, 98, .08), transparent 70%),
+    radial-gradient(50rem 28rem at 95% -5%, rgba(47, 111, 228, .08), transparent 70%), #f3f5f8;
+  background-attachment: fixed;
+}
+.card, .glass { background: var(--card); backdrop-filter: blur(18px) saturate(140%); border-radius: 18px; }
+:root:not([data-theme="light"]) .card, :root:not([data-theme="light"]) .glass { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 20px 40px -24px rgba(0, 0, 0, .8); }
+[data-theme="light"] .card, [data-theme="light"] .glass { box-shadow: inset 0 1px 0 #fff, 0 16px 34px -22px rgba(13, 18, 27, .22); }
+.card.hover:hover { border-color: color-mix(in srgb, var(--green) 30%, transparent); box-shadow: 0 24px 48px -24px rgba(0, 0, 0, .6), 0 0 32px -12px color-mix(in srgb, var(--green) 45%, transparent); }
+
+/* brand and gradient buttons */
+.brand-mark { background: none; box-shadow: 0 0 28px -8px color-mix(in srgb, var(--green) 70%, transparent); border-radius: 12px; overflow: hidden; }
+.brand-text small { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.btn.primary, .tab.on, .mode-toggle[data-mode="real"] .thumb { background-image: linear-gradient(110deg, var(--green), var(--blue)); background-color: transparent; }
+.btn.primary { color: #03130c; box-shadow: 0 8px 28px -10px color-mix(in srgb, var(--green) 70%, transparent); border-color: transparent; }
+[data-theme="light"] .btn.primary { color: #fff; }
+.tab.on { color: #03130c; border-color: transparent; } [data-theme="light"] .tab.on { color: #fff; }
+.bar-fill { background: linear-gradient(90deg, var(--green), var(--blue)); }
+
+/* sidebar */
+.side { width: 256px; background: color-mix(in srgb, var(--bg2) 82%, transparent); backdrop-filter: blur(20px); }
+.app { grid-template-columns: 256px 1fr; }
+#nav a { border-radius: 12px; }
+#nav a.active { background: var(--card2); color: var(--text); box-shadow: none; }
+:root:not([data-theme="light"]) #nav a.active { background: #161b24; }
+#nav a.active::before { left: 0; top: 9px; bottom: 9px; width: 2px; border-radius: 2px; background: linear-gradient(180deg, var(--green), var(--blue)); }
+#nav a.active svg { color: var(--green); }
+.limit-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; border-radius: 16px; }
+.limit-card .lc-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); }
+.limit-card .lc-row b { color: var(--text); font-variant-numeric: tabular-nums; }
+.lc-bar { height: 6px; border-radius: 99px; background: var(--card2); overflow: hidden; }
+.lc-bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--green), var(--blue)); transition: width .8s var(--ease); }
+.limit-card p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--dim); }
+.side-note { display: none; }
+
+/* top bar: pills like v0 */
+.top { border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(18px); padding: 12px 32px; }
+.top h2 { font-size: 17px; font-weight: 600; color: var(--text); }
+.live-dot { display: none; }
+.icon-btn, #privacy-btn { height: 36px; border-radius: 999px; background: var(--input); border-color: var(--line); color: var(--dim); }
+.icon-btn { width: 36px; }
+.icon-btn:hover { color: var(--text); transform: none; border-color: var(--line2); }
+#privacy-btn { width: auto; padding: 0 14px; gap: 8px; display: inline-flex; align-items: center; font: 600 12px/1 inherit; }
+#privacy-btn .pb-lbl { font-size: 12px; font-weight: 600; }
+#privacy-btn[aria-pressed="true"] { color: var(--green); border-color: color-mix(in srgb, var(--green) 40%, transparent); background: color-mix(in srgb, var(--green) 10%, transparent); }
+#lock-btn { display: none; }
+.mode-toggle { background: var(--input); border-color: var(--line); padding: 3px; }
+.mode-toggle button { min-width: 62px; padding: 6px 14px; font-size: 12px; }
+.mode-toggle button .dot { display: none; }
+.mode-toggle[data-mode="demo"] .thumb { background: var(--card2); box-shadow: inset 0 0 0 1px var(--line2); }
+:root:not([data-theme="light"]) .mode-toggle[data-mode="demo"] button[data-mode="demo"] { color: var(--text); }
+[data-theme="light"] .mode-toggle[data-mode="demo"] button[data-mode="demo"] { color: var(--text); }
+.mode-toggle[data-mode="real"] .thumb { box-shadow: 0 0 24px -6px color-mix(in srgb, var(--green) 70%, transparent); }
+.demo-strip { background: color-mix(in srgb, var(--amber) 14%, transparent); color: var(--amber); border-bottom: 1px solid color-mix(in srgb, var(--amber) 30%, transparent); }
+
+/* KPI cards: icon chip top right, big number */
+.kpi2 { min-height: 150px; padding: 20px; gap: 14px; }
+.kpi2::after { display: none; }
+.kpi2 .k-top { font-size: 13px; font-weight: 500; }
+.kpi2 .k-ico { border-radius: 10px; background: var(--card2); box-shadow: inset 0 0 0 1px var(--line); }
+.kpi2 .k-val { font-size: 32px; font-weight: 600; letter-spacing: -.03em; }
+.view > * { animation-timing-function: var(--ease); }
+
+/* phone bottom bar: raised gradient New campaign button in the middle */
+@media (max-width: 780px) {
+  .app { grid-template-columns: 1fr; }
+  .side { width: 100%; background: color-mix(in srgb, var(--bg) 84%, transparent); backdrop-filter: blur(20px); border-top: 1px solid var(--line); }
+  #nav { align-items: flex-end; }
+  #nav .nav-label { display: none; }
+  #nav a { font-size: 10.5px; border-radius: 12px; }
+  #nav a.active { background: none; color: var(--green); }
+  #nav a[data-path="new"] { order: 3; flex: 0 0 64px; margin-top: -26px; align-self: flex-end; }
+  #nav a[data-path="new"] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  #nav a[data-path="new"] svg { width: 54px; height: 54px; padding: 15px; border-radius: 18px; color: #03130c; background-image: linear-gradient(110deg, var(--green), var(--blue)); box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--green) 70%, transparent); }
+  #nav a[data-path="new"].active svg { color: #03130c; }
+  #nav a[data-path=""] { order: 1; } #nav a[data-path="contacts"] { order: 2; } #nav a[data-path="campaigns"] { order: 4; }
+  #nav a[data-path="templates"] { order: 5; } #nav a[data-path="connect"] { order: 6; } #nav a[data-path="privacy"] { order: 7; } #nav a[data-path="settings"] { order: 8; }
+  .top { padding: 10px 14px; gap: 8px; } .top h2 { font-size: 15px; }
+  .top-actions { gap: 6px; } #privacy-btn .pb-lbl { display: none; } #privacy-btn { width: 36px; padding: 0; justify-content: center; }
+  .mode-toggle button { min-width: 50px; padding: 6px 9px; }
+}

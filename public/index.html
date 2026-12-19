@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#07090d" />
   <title>Bulk Messenger – Mission Control</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <script src="/js/theme-init.js"></script>
@@ -31,10 +31,15 @@
     <aside class="side" id="side">
       <a class="brand" href="#/">
         <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#logo-mark"/></svg></span>
-        <span class="brand-text"><b>Mission Control</b><small>Bulk Messenger</small></span>
+        <span class="brand-text"><b>Bulk Messenger</b><small>WhatsApp sender</small></span>
       </a>
       <nav id="nav" aria-label="Main"></nav>
       <div class="side-foot">
+        <div id="side-limit" class="limit-card glass hidden" aria-label="Daily limit">
+          <div class="lc-row"><span>Daily limit</span><b id="lc-num">0 / 0</b></div>
+          <div class="lc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Daily limit used"><i id="lc-fill"></i></div>
+          <p id="lc-note">Staying under the limit keeps your number healthy.</p>
+        </div>
         <div id="side-conn" class="conn-pill" title="WhatsApp connection"><i></i><span>Checking…</span></div>
         <div class="side-note">Send only to people who agreed to hear from you.</div>
       </div>
@@ -47,7 +52,7 @@
           <div id="mode-switch" class="mode-toggle" data-mode="demo" role="group" aria-label="Demo or Real mode"><i class="thumb"></i><button type="button" data-mode="demo"><span class="dot"></span>Demo</button><button type="button" data-mode="real"><span class="dot"></span>Real</button></div>
           <span id="live-dot" class="live-dot" title="Live updates"><i></i><span>Live</span></span>
           <button class="icon-btn" id="theme-btn" title="Switch light / dark" aria-label="Switch theme"></button>
-          <button class="icon-btn" id="privacy-btn" title="Blur names and numbers" aria-label="Blur names and numbers" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <button class="icon-btn" id="privacy-btn" title="Blur names and numbers" aria-label="Blur names and numbers" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span class="pb-lbl">Privacy blur</span></button>
           <button class="icon-btn" id="lock-btn" title="Lock" aria-label="Lock dashboard"></button>
         </div>
       </header>

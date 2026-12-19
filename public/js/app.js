@@ -12,6 +12,22 @@ const ROUTES = [
   { path: 'settings', group: 'System', title: 'Settings', icon: 'gear', label: 'Settings', load: () => import('../views/settings.js') },
 ];
 
+/* Daily limit card in the sidebar. The numbers come from the server (today's sent count and today's real limit). */
+async function refreshLimit() {
+  try {
+    const o = await api('/analytics/overview');
+    const t = o?.today;
+    if (!t || !t.dailyCap) return;
+    const used = Math.min(100, Math.round((t.sent / t.dailyCap) * 100));
+    $('#lc-num').textContent = `${t.sent} / ${t.dailyCap}`;
+    $('#lc-fill').style.width = `${used}%`;
+    $('#lc-fill').parentElement.setAttribute('aria-valuenow', String(used));
+    $('#lc-note').textContent = t.warmUp && t.dailyCap < t.configuredCap ? `Warm-up is on, so today's limit is lower than the ${t.configuredCap} in Settings.` : 'Resets at midnight. Staying under the limit keeps your number healthy.';
+    $('#side-limit').classList.remove('hidden');
+  } catch { /* the card simply stays hidden */ }
+}
+setInterval(() => { if (!document.hidden && !$('#app').classList.contains('hidden')) refreshLimit(); }, 20000);
+
 let cleanup = null;
 let navToken = 0;
 
@@ -82,6 +98,7 @@ async function route() {
   document.title = `${r.title} · Bulk Messenger`;
   cleanup?.();
   cleanup = null;
+  refreshLimit();
   const view = $('#view');
   view.style.animation = 'none';
   void view.offsetWidth;
@@ -108,7 +125,7 @@ function setTheme(t) {
   try { localStorage.setItem('bwm-theme', t); } catch { /* private mode */ }
   const b = $('#theme-btn');
   clear(b).append(ico(t === 'dark' ? 'sun' : 'moon'));
-  $('meta[name=theme-color]').setAttribute('content', t === 'dark' ? '#0f172a' : '#f8fafc');
+  $('meta[name=theme-color]').setAttribute('content', t === 'dark' ? '#07090d' : '#f3f5f8');
 }
 
 function showGate(msg) {
