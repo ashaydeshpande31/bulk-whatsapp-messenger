@@ -285,7 +285,7 @@ export default async function wizard(root, { navigate }) {
       ta.setRangeText(txt, s, ta.selectionEnd ?? s, 'end');
       ta.focus(); ta.dispatchEvent(new Event('input'));
     };
-    const drawChips = () => clear(chips).append(...[...new Set(avail)].map((f) => h('span', { class: 'chip', title: 'Click to insert', onClick: () => insert(`{${f}}`) }, `{${f}}`)),
+    let drawChips = () => clear(chips).append(...[...new Set(avail)].map((f) => h('span', { class: 'chip', title: 'Click to insert', onClick: () => insert(`{${f}}`) }, `{${f}}`)),
       h('span', { class: 'chip', style: 'color:var(--blue)', title: 'Randomly picks one option for each person', onClick: () => insert('{{Hi|Hello|Hey}}') }, '{{a|b}}'));
     drawChips();
 
@@ -325,12 +325,12 @@ export default async function wizard(root, { navigate }) {
     footerChk.addEventListener('change', () => { W.appendFooter = footerChk.checked; schedule(); });
 
     const phoneBody = h('div', { class: 'phone-body' });
-    const phoneName = h('b', null, 'Preview');
+    const phoneName = h('b', { class: 'pii' }, 'Preview');
     const meta = h('div', { class: 'col', style: 'gap:8px;margin-top:14px' });
     const navTxt = h('span');
     const prevBtn = btn('', { icon: 'x', cls: 'sm' });
     prevBtn.replaceChildren(h('span', null, '‹ Prev'));
-    const nextP = btn('Next ›', { cls: 'sm' });
+    const nextP = btn('Next', { icon: 'shuffle', cls: 'sm ghost pv-next' });
     prevBtn.addEventListener('click', () => { if (prev) { idx = (idx + prev.samples.length - 1) % prev.samples.length; paintPhone(); } });
     nextP.addEventListener('click', () => { if (prev) { idx = (idx + 1) % prev.samples.length; paintPhone(); } });
 
@@ -338,10 +338,11 @@ export default async function wizard(root, { navigate }) {
       clear(phoneBody);
       if (!prev || !prev.samples.length) { clear(phoneBody).append(h('div', { class: 'muted', style: 'text-align:center;align-self:center;padding:30px 12px' }, 'Type your message and a live preview appears here.')); return; }
       const s = prev.samples[idx % prev.samples.length];
-      phoneName.textContent = s.name;
+      phoneName.textContent = s.name; phoneAv.textContent = initials(s.name); prevAs.replaceChildren('Previewing as ', h('b', { class: 'pii' }, s.name));
       if (W.attachment) phoneBody.append(h('div', { class: 'bubble', style: 'padding-bottom:8px' }, h('div', { class: 'att' }, `📎 ${W.attachment.filename}`)));
-      phoneBody.append(chatBubble(s.text, 'now ✓✓'));
+      phoneBody.append(h('span', { class: 'pv-today' }, 'Today'), chatBubble(s.text, 'now ✓✓'));
       navTxt.textContent = `${(idx % prev.samples.length) + 1} of ${prev.samples.length}`;
+      nextP.title = navTxt.textContent;
       if (s.status !== 'pending') phoneBody.append(h('div', { class: 'badge skipped', style: 'align-self:center' }, s.reason === 'opted_out' ? 'This person opted out' : s.reason?.startsWith('missing_field') ? 'Skipped: missing data' : s.reason ?? s.status));
     }
     function paintMeta() {
@@ -370,22 +371,41 @@ export default async function wizard(root, { navigate }) {
     ta.addEventListener('input', () => { W.body = ta.value; count.textContent = `${ta.value.length} / 4096`; schedule(); });
     const count = h('small', { class: 'faint' }, `${ta.value.length} / 4096`);
 
-    const left = h('div', { class: 'col' },
-      h('div', { class: 'card' },
-        h('h3', null, ico('doc'), 'Your message ', h('small', null, W.audienceLabel)),
-        tplSel, h('div', { class: 'sp' }), ta, h('div', { class: 'row between' }, count, btn('Save as template', { cls: 'sm', icon: 'doc', onClick: saveTpl })),
-        h('div', { class: 'field', style: 'margin-top:8px' }, h('span', null, 'Click to add a personal detail'), chips)),
+    const labels = { name: 'First name', first_name: 'First name', last_name: 'Last name', full_name: 'Full name', phone: 'Phone' };
+    const chipsV = h('div', { class: 'vchips' });
+    const drawChipsV = () => clear(chipsV).append(...[...new Set(avail)].map((f) => h('button', { type: 'button', class: 'vchip', title: 'Click to insert', onClick: () => insert(`{${f}}`) }, h('code', null, `{${f}}`), h('span', null, labels[f] ?? f.replace(/_/g, ' ')))),
+      h('button', { type: 'button', class: 'vchip alt', title: 'Randomly picks one option for each person', onClick: () => insert('{{Hi|Hello|Hey}}') }, h('code', null, '{{a|b}}'), h('span', null, 'Random')));
+    drawChips = drawChipsV;
+    drawChipsV();
+    const more = h('details', { class: 'adv', open: W.variations.length > 0 || Boolean(W.attachment) },
+      h('summary', null, 'More options: variations, attachment, opt-out line'),
       h('div', { class: 'card' }, h('h3', null, 'Variations ', h('small', null, 'optional. Each person gets one at random, so messages are not all identical.')), varBox,
         btn('Add a variation', { icon: 'plus', cls: 'sm', disabled: W.variations.length >= 10, onClick: (e, b) => { W.variations.push(''); drawVars(); if (W.variations.length >= 10) b.disabled = true; } })),
       h('div', { class: 'card' }, h('h3', null, 'Attachment ', h('small', null, 'optional · image or PDF')), attBox,
         h('div', { class: 'sp' }),
-        h('label', { class: 'check' }, footerChk, h('span', null, `Add "${settings.optOutFooter}" at the end (recommended)`))),
+        h('label', { class: 'check' }, footerChk, h('span', null, `Add "${settings.optOutFooter}" at the end (recommended)`))));
+
+    const left = h('div', { class: 'col msg-col' },
+      h('div', { class: 'row between wrap' }, h('label', { class: 'msg-lbl' }, 'Message ', h('small', null, W.audienceLabel)), tplSel),
+      ta,
+      h('div', { class: 'row between wrap msg-help' }, h('span', null, 'Variables are replaced for each person.'), h('span', { class: 'row', style: 'gap:10px' }, count, btn('Save as template', { cls: 'sm ghost', icon: 'doc', onClick: saveTpl }))),
+      h('div', { class: 'col', style: 'gap:8px' }, h('span', { class: 'msg-sub' }, 'Insert a variable'), chipsV),
+      h('div', { class: 'tipbox' }, 'Keep it personal and give people an easy way out. A line like ', h('b', null, '"Reply STOP to opt out"'), ' lowers block rates and keeps your number in good standing.'),
+      more,
       h('div', { class: 'wiz-foot' }, btn('Back', { onClick: () => go(W.imp ? 2 : 1) }),
         btn('Review and send', { icon: 'check', cls: 'primary lg', onClick: () => { if (!W.body.trim()) return toast('Write your message first', 'warn'); if (prev?.warnings.unknownPlaceholders.length) return toast('Fix the unknown placeholder first', 'warn'); go(4); } })));
 
-    const right = h('div', { class: 'sticky' },
-      h('div', { class: 'phone' }, h('div', { class: 'phone-screen' }, h('div', { class: 'phone-bar' }, h('div', { class: 'avatar' }, '👤'), phoneName), phoneBody)),
-      h('div', { class: 'phone-nav' }, prevBtn, navTxt, nextP), meta);
+    const initials = (n) => (String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('') || '?').toUpperCase();
+    const prevAs = h('span', { class: 'pv-as' });
+    const phoneAv = h('span', { class: 'pv-av pii' }, '?');
+    const right = h('div', { class: 'sticky pv-col' },
+      h('div', { class: 'row between pv-top' }, prevAs, nextP),
+      h('div', { class: 'phone v0phone' }, h('div', { class: 'phone-screen' },
+        h('div', { class: 'pv-notch' }, h('span')),
+        h('div', { class: 'phone-bar' }, ico('back', 'pv-ic'), phoneAv, h('span', { class: 'pv-name' }, phoneName, h('small', null, 'online')), ico('video', 'pv-ic'), ico('phone', 'pv-ic')),
+        phoneBody,
+        h('div', { class: 'pv-foot' }, h('span', null, 'Message'), h('i')))),
+      meta);
     out.append(left, right);
     paintPhone();
     run();
@@ -405,7 +425,7 @@ export default async function wizard(root, { navigate }) {
     if (!W.name) W.name = `Campaign ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}`;
     const wa = store.wa ?? store.status?.whatsapp;
     const sum = h('div', { class: 'col', style: 'gap:8px' });
-    const out = h('div', { class: 'grid g-main' });
+    const out = h('div');
     const nameIn = h('input', { type: 'text', value: W.name, maxlength: '120' });
     nameIn.addEventListener('input', () => { W.name = nameIn.value; });
     const when = h('div', { class: 'col', style: 'gap:10px' });
@@ -453,26 +473,40 @@ export default async function wizard(root, { navigate }) {
       }
     }
 
+    const tiles = h('div', { class: 'rv-tiles' });
+    const first = h('div', { class: 'rv-first' });
+    const notes = h('div', { class: 'col', style: 'gap:8px' });
+    const tile = (icon, v, l) => h('div', { class: 'rv-tile' }, ico(icon), h('b', null, v), h('span', null, l));
     api('/campaigns/preview', { method: 'POST', body: { body: W.body, variations: W.variations.filter((v) => v.trim()), audience: W.audience, appendFooter: W.appendFooter, sampleSize: 1 } }).then((p) => {
-      clear(sum).append(
-        row('Audience', W.audienceLabel), row('Will receive it', `${fmtNum(p.willSend)} people`),
-        p.warnings.skippedOptedOut ? row('Skipped (opted out)', fmtNum(p.warnings.skippedOptedOut)) : null,
-        p.warnings.skippedMissingField ? row('Skipped (missing data)', fmtNum(p.warnings.skippedMissingField)) : null,
-        row('Estimated time', `${dur(p.estimate.minutes * 60)}${p.estimate.daysAtDailyCap > 1 ? ` over ${p.estimate.daysAtDailyCap} days (limit ${p.estimate.dailyCap}/day)` : ''}`),
-        row('Attachment', W.attachment?.filename ?? 'none'), row('Opt-out line', W.appendFooter ? 'included' : 'not included'));
-      if (p.willSend > p.estimate.dailyCap) sum.append(banner('info', null, `Your daily limit is ${p.estimate.dailyCap}. The rest will continue on the next days automatically.`));
-    }).catch((e) => clear(sum).append(banner('bad', null, e.message)));
+      const skipped = Math.max(0, p.audienceSize - p.willSend);
+      const dMin = W.delayMin !== '' ? Number(W.delayMin) : settings.delayMinSec, dMax = W.delayMax !== '' ? Number(W.delayMax) : settings.delayMaxSec;
+      clear(tiles).append(tile('usercheck', fmtNum(p.willSend), 'Recipients'), tile('userx', fmtNum(skipped), 'Skipped'), tile('clock', p.estimate.minutes < 1 ? 'under 1 min' : `~${dur(p.estimate.minutes * 60)}`, 'Est. duration'), tile('gauge', `${dMin}-${dMax}s`, 'Delay'));
+      const s0 = p.samples[0];
+      clear(first).append(h('span', { class: 'rv-cap' }, 'First message, to ', h('b', { class: 'pii' }, s0?.name ?? '...')), h('p', { class: 'pii' }, s0?.text ?? W.body));
+      const bits = [];
+      if (p.warnings.skippedOptedOut) bits.push(`${fmtNum(p.warnings.skippedOptedOut)} opted out`);
+      if (p.warnings.skippedMissingField) bits.push(`${fmtNum(p.warnings.skippedMissingField)} missing data`);
+      notes.append(h('small', { class: 'muted' }, `Attachment: ${W.attachment?.filename ?? 'none'} · Opt-out line: ${W.appendFooter ? 'included' : 'not included'}${bits.length ? ` · Skipped: ${bits.join(', ')}` : ''}`));
+      if (p.willSend > p.estimate.dailyCap) notes.append(banner('info', null, `Your daily limit is ${p.estimate.dailyCap}. The rest will continue on the next days automatically.`));
+    }).catch((e) => clear(tiles).append(banner('bad', null, e.message)));
 
+    const consentCard = h('label', { class: `consent-card ${W.consent ? 'on' : ''}` }, consent,
+      h('span', { class: 'col', style: 'gap:4px' }, h('b', null, 'I confirm these people agreed to receive this message'),
+        h('small', null, 'Only message people who opted in. Unwanted messages get reported, and reports can get your number banned.')));
+    consent.addEventListener('change', () => consentCard.classList.toggle('on', consent.checked));
+    consentBox.replaceChildren(consentCard);
+    const isMock = wa?.provider === 'mock';
+
+    out.className = 'col review-col';
     out.append(
-      h('div', { class: 'col' },
-        h('div', { class: 'card' }, h('h3', null, 'Name this campaign'), field('Campaign name', nameIn)),
-        h('div', { class: 'card' }, h('h3', null, ico('clock'), 'When?'), when),
-        h('div', { class: 'card' }, h('details', null, h('summary', null, 'Advanced timing (optional)'), h('div', { class: 'form-grid' }, mk('delayMin', 'Shortest wait between messages (sec)', `default ${settings.delayMinSec}`), mk('delayMax', 'Longest wait (sec)', `default ${settings.delayMaxSec}`), mk('dailyCap', 'Messages per day for this campaign', `default ${settings.dailyCap}`)))),
-        consentBox,
-        h('div', { class: 'wiz-foot' }, btn('Back', { onClick: () => go(3) }), launch)),
-      h('div', { class: 'col sticky' },
-        h('div', { class: 'card' }, h('h3', null, 'Summary'), sum),
-        wa?.provider === 'webjs' ? banner('warn', 'Account safety', 'WhatsApp Web automation is unofficial. Keep the daily limit low and use a spare number.') : null));
+      h('div', { class: 'col', style: 'gap:8px' }, h('label', { class: 'msg-lbl' }, 'Campaign name'), nameIn),
+      tiles, first, notes,
+      h('div', { class: 'card' }, h('h3', null, ico('clock'), 'When?'), when),
+      h('details', { class: 'adv' }, h('summary', null, 'Advanced timing (optional)'), h('div', { class: 'card' }, h('div', { class: 'form-grid' }, mk('delayMin', 'Shortest wait between messages (sec)', `default ${settings.delayMinSec}`), mk('delayMax', 'Longest wait (sec)', `default ${settings.delayMaxSec}`), mk('dailyCap', 'Messages per day for this campaign', `default ${settings.dailyCap}`)))),
+      consentBox,
+      isMock ? h('p', { class: 'muted', style: 'font-size:12.5px;margin:0' }, 'Demo mode is on. Sending will simulate delivery and no real messages will leave this device.') : null,
+      wa?.provider === 'webjs' ? banner('warn', 'Account safety', 'WhatsApp Web automation is unofficial. Keep the daily limit low and use a spare number.') : null,
+      h('div', { class: 'wiz-foot' }, btn('Back', { onClick: () => go(3) }), launch));
     return out;
   }
   const row = (a, b) => h('div', { class: 'row between' }, h('span', { class: 'muted' }, a), h('b', { style: 'text-align:right' }, b));
