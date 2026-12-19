@@ -836,3 +836,6 @@ td { border-top: 1px solid var(--line); }
 }
 .link-body > .col { flex: 1 1 240px; min-width: 0; }
 @media (max-width: 780px) { .link-body { flex-direction: column; align-items: center; } .link-body > .col { width: 100%; flex-basis: auto; } }
+
+/* v0 background: flat near-black with two soft colour glows, no moving effects */
+.aurora, .fx-wave, .fx-net, .floor3d { display: none !important; }
